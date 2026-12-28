@@ -1,0 +1,24 @@
+# David HUB OS / Hub TechGenie — Règles UI non négociables
+
+## Palette stricte (Mode sombre par défaut)
+- Fond principal : `#000000` (`bg-ink`)
+- Surfaces / cartes : `#0D0D0D` / `#141414` (`bg-surface`, `bg-surface-deep`)
+- Titres : `#FFFFFF` (`text-fg-strong`)
+- Sous-titres / texte secondaire : `#A1A1AA` (`text-fg-muted`)
+- Bordures : `1px solid rgba(255, 255, 255, 0.08)` (`border-line`)
+- CTA principal unique (Navbar / Hero) : `#5865F2` (hover `#4752C4`, texte `#FFFFFF`)
+
+## INTERDICTIONS STRICTES
+- ZÉRO badge jaune / orange / ambre / pastel (`bg-amber-*`, `bg-orange-*`, `bg-warning/*`, `text-warning`, `bg-emerald-*`, `bg-cyan-*`).
+- ZÉRO bordure latérale colorée (`border-l-2`, `border-l-4`, barre verticale colorée décorative).
+- ZÉRO dégradé néon ou dégradé coloré de fond (`bg-gradient-*`, `shadow-glow*`, `#00E5FF`).
+- ZÉRO icône décorative de type « IA » : `Zap` (⚡), `Sparkles` (✨), `Flame` (🔥), ni emoji dans l'UI.
+
+## Priorités & Badges obligatoires
+- **Prioritaire / Actif / Haute / Maîtrisé** : pilule blanche `#FFFFFF` + texte noir `#000000` (`.hub-chip-solid`).
+- **Secondaire / Moyenne / Basse / Neutre** : fond `#18181B` + bordure grise fine `rgba(255, 255, 255, 0.10)` + texte `#A1A1AA` (`.hub-chip`).
+
+## Motion & Architecture
+- Utiliser uniquement les tokens de `src/styles/tokens.css` et les courbes de `src/styles/motion.css` (`--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`).
+- Respecter `prefers-reduced-motion: reduce`.
+- Zéro hotlink externe, assets locaux uniquement sous `public/assets/`.

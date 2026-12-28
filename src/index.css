@@ -1,0 +1,131 @@
+@import './styles/tokens.css';
+@import './styles/motion.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: rgb(var(--ink));
+    color: rgb(var(--fg));
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: rgb(var(--ink));
+    color: rgb(var(--fg));
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: rgb(var(--accent));
+    color: rgb(var(--accent-ink));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 3px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--ink));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--line-rgb) / 0.16);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--line-rgb) / 0.28);
+  }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full;
+    max-width: var(--shell-max);
+    padding-inline: var(--page-x);
+  }
+
+  .font-display {
+    font-family: var(--font-wide);
+    font-stretch: 120%;
+    letter-spacing: -0.025em;
+  }
+
+  .hub-card {
+    @apply rounded-2xl border border-line bg-surface/85 backdrop-blur-md;
+  }
+
+  .hub-card-hover {
+    @apply hub-card spotlight;
+  }
+
+  .hub-subcard {
+    @apply rounded-xl border border-line bg-surface-deep/75;
+  }
+
+  .hub-input {
+    @apply w-full rounded-xl border border-line bg-ink-raised px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-[border-color] duration-150 focus:border-fg/40;
+  }
+
+  .hub-select {
+    @apply hub-input cursor-pointer pr-9;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8a90' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+
+  /* Unique Koda primary CTA pill */
+  .hub-btn-primary {
+    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-fg-strong px-5 py-2.5 text-sm font-semibold text-ink hover:bg-fg disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Brand indigo CTA (reserved strictly for Navbar / Hero primary action) */
+  .hub-btn-brand {
+    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .hub-btn-brand:hover {
+    background-color: rgb(var(--brand-hover));
+  }
+
+  .hub-btn-secondary {
+    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-transparent px-4 py-2.5 text-sm font-medium text-fg hover:border-fg/40 hover:bg-fg/[0.05] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .hub-btn-danger {
+    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-surface-deep px-4 py-2.5 text-sm font-medium text-danger hover:border-danger/50 hover:bg-danger/10;
+  }
+
+  /* Sober monochrome secondary pill badge (#18181B + thin gray border) */
+  .hub-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-[#18181B] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-fg-muted;
+  }
+  [data-theme='light'] .hub-chip {
+    @apply bg-surface-deep text-fg-muted;
+  }
+
+  /* High-contrast inverted Koda badge (like "Bientôt") */
+  .hub-chip-solid {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-fg-strong px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-ink;
+  }
+
+  .hub-label {
+    @apply mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-wider text-fg-subtle;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

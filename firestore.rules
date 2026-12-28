@@ -1,0 +1,166 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — David HUB OS
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (must match Firebase Auth request.auth.uid)
+// Fields:
+//   - data: map (required, max 50 top-level keys) - personal HUB OS state object
+//   - updatedAt: timestamp | string (required, ISO 8601 format if string, 10..64 chars) - last save time
+//   - createdAt: timestamp | string (optional, immutable once set, ISO 8601 if string) - initial creation time
+//   - uid: string (optional, immutable, must equal request.auth.uid if present) - owner UID
+//   - schemaVersion: int (0..1000) | string (1..32 chars) (optional) - client state schema version
+//
+// Subcollection: users/{userId}/backups
+// Document ID: {backupId}
+// Fields:
+//   - data: map (required, max 50 top-level keys) - snapshot of personal HUB OS state
+//   - updatedAt: timestamp | string (optional if createdAt present, ISO 8601 if string) - backup update time
+//   - createdAt: timestamp | string (optional if updatedAt present, immutable once set) - backup creation time
+//   - label: string (optional, 1..120 chars) - human-readable backup label
+//   - uid: string (optional, immutable, must equal request.auth.uid if present) - owner UID
+//   - schemaVersion: int (0..1000) | string (1..32 chars) (optional) - client state schema version
+//
+// All other collections and subcollections are denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Ensure optional uid field matches caller on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure optional uid field cannot be modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        (resource != null && 'uid' in resource.data && request.resource.data.uid == resource.data.uid) ||
+        ((resource == null || !('uid' in resource.data)) && request.resource.data.uid == request.auth.uid);
+    }
+
+    // Validate required top-level fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only allowed top-level fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate specified immutable fields were not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate bounded ISO 8601 date string format (YYYY-MM-DDTHH:MM:SS...)
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 10 &&
+        dateStr.size() <= 64 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // Validate timestamp or ISO 8601 date string
+    function isValidDateValue(val) {
+      return val is timestamp || isValidDateString(val);
+    }
+
+    // Validate optional schemaVersion field
+    function isValidOptionalSchemaVersion(doc) {
+      return !('schemaVersion' in doc) ||
+        (doc.schemaVersion is int && doc.schemaVersion >= 0 && doc.schemaVersion <= 1000) ||
+        (doc.schemaVersion is string && doc.schemaVersion.size() >= 1 && doc.schemaVersion.size() <= 32);
+    }
+
+    // Validate optional uid field format
+    function isValidOptionalUid(doc) {
+      return !('uid' in doc) ||
+        (doc.uid is string && doc.uid.size() > 0 && doc.uid.size() <= 128);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUserHubState(doc) {
+      return hasRequiredFields(['data', 'updatedAt']) &&
+        hasOnlyAllowedFields(['data', 'updatedAt', 'createdAt', 'uid', 'schemaVersion']) &&
+        doc.data is map &&
+        doc.data.size() <= 50 &&
+        isValidDateValue(doc.updatedAt) &&
+        (!('createdAt' in doc) || isValidDateValue(doc.createdAt)) &&
+        isValidOptionalUid(doc) &&
+        isValidOptionalSchemaVersion(doc);
+    }
+
+    function isValidBackup(doc) {
+      return hasOnlyAllowedFields(['data', 'updatedAt', 'createdAt', 'label', 'uid', 'schemaVersion']) &&
+        'data' in doc &&
+        doc.data is map &&
+        doc.data.size() <= 50 &&
+        (('updatedAt' in doc && isValidDateValue(doc.updatedAt)) ||
+         ('createdAt' in doc && isValidDateValue(doc.createdAt))) &&
+        (!('updatedAt' in doc) || isValidDateValue(doc.updatedAt)) &&
+        (!('createdAt' in doc) || isValidDateValue(doc.createdAt)) &&
+        (!('label' in doc) || (doc.label is string && doc.label.size() >= 1 && doc.label.size() <= 120)) &&
+        isValidOptionalUid(doc) &&
+        isValidOptionalSchemaVersion(doc);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Personal HUB state document: strictly owner-only
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidUserHubState(request.resource.data)
+        && uidUnchanged();
+      allow update: if isOwner(userId)
+        && isValidUserHubState(request.resource.data)
+        && uidNotModified()
+        && (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
+      allow delete: if isOwner(userId);
+
+      // Personal backups subcollection: strictly owner-only
+      match /backups/{backupId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidBackup(request.resource.data)
+          && uidUnchanged();
+        allow update: if isOwner(userId)
+          && isValidBackup(request.resource.data)
+          && uidNotModified()
+          && (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny all other collections and documents
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,83 @@
+/* ==========================================================================
+   David HUB OS — Exact Design Tokens extracted from kodafrance.com
+   Zero invented neon gradients, zero pastel SaaS pills.
+   RGB channel format enables Tailwind v3 opacity modifiers.
+   ========================================================================== */
+
+:root {
+  /* Fonts (exact kodafrance.com trio with clean system fallbacks) */
+  --font-wide: "Mona Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "Roboto Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* Layout & Spacing (exact kodafrance.com) */
+  --page-x: clamp(1.25rem, 0.5rem + 3vw, 3rem);
+  --shell-max: 76rem; /* 1216px */
+  --header-h: 4.5rem; /* 72px (+1px border = 73px) */
+  --grid-step: 48px;
+
+  /* Radii (exact kodafrance.com) */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;   /* Inner rows, inputs, thumbnails */
+  --radius-2xl: 1rem;     /* Primary cards */
+  --radius-pill: 9999px;  /* Nav pills, buttons, tags, search trigger */
+
+  /* Motion (exact kodafrance.com) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+
+  /* Dark Theme (Default) — Pure #000000 + Anthracite #0D0D0D/#141414 */
+  --ink: 0 0 0;                  /* #000000 */
+  --ink-raised: 13 13 13;        /* #0d0d0d */
+  --surface: 13 13 13;           /* #0d0d0d */
+  --surface-deep: 20 20 20;      /* #141414 */
+  --fg-strong: 255 255 255;      /* #ffffff */
+  --fg: 244 244 245;             /* #f4f4f5 */
+  --fg-muted: 161 161 170;       /* #a1a1aa */
+  --fg-subtle: 138 138 144;      /* #8a8a90 (WCAG AA >= 4.5:1 on #000) */
+  --accent: 198 213 252;         /* #c6d5fc — Koda Periwinkle */
+  --accent-hover: 255 255 255;   /* #ffffff */
+  --accent-ink: 0 0 0;           /* #000000 */
+  --slate-accent: 122 129 161;   /* #7a81a1 */
+  --brand: 88 101 242;           /* #5865f2 — unique primary CTA */
+  --brand-hover: 71 82 196;      /* #4752c4 */
+  --success: 35 165 90;          /* #23a55a — status dot only */
+  --warning: 240 178 50;         /* #f0b232 — status dot only */
+  --danger: 242 63 67;           /* #f23f43 — destructive/error only */
+  --line-rgb: 255 255 255;
+  --line-alpha: 0.08;
+  --line-strong-alpha: 0.2;
+  --grid-alpha: 0.085;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  /* Light Theme — Warm Paper Cream #F6F2EA + Ink #1C1915 + Cobalt #3B5BDB */
+  --ink: 246 242 234;            /* #f6f2ea */
+  --ink-raised: 237 231 220;     /* #ede7dc */
+  --surface: 251 248 242;        /* #fbf8f2 */
+  --surface-deep: 240 235 225;   /* #f0ebe1 */
+  --fg-strong: 13 11 8;          /* #0d0b08 */
+  --fg: 28 25 21;                /* #1c1915 */
+  --fg-muted: 92 86 76;          /* #5c564c */
+  --fg-subtle: 107 100 89;       /* #6b6459 */
+  --accent: 59 91 219;           /* #3b5bdb */
+  --accent-hover: 28 25 21;      /* #1c1915 */
+  --accent-ink: 255 255 255;     /* #ffffff */
+  --slate-accent: 92 100 133;    /* #5c6485 */
+  --brand: 59 91 219;            /* #3b5bdb */
+  --brand-hover: 47 75 196;      /* #2f4bc4 */
+  --success: 27 135 73;          /* #1b8749 */
+  --warning: 180 83 9;           /* #b45309 */
+  --danger: 201 42 46;           /* #c92a2e */
+  --line-rgb: 28 25 21;
+  --line-alpha: 0.1;
+  --line-strong-alpha: 0.22;
+  --grid-alpha: 0.08;
+  color-scheme: light;
+}

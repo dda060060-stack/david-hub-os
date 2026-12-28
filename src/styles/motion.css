@@ -1,0 +1,251 @@
+/* ==========================================================================
+   David HUB OS — Exact Motion System extracted from kodafrance.com
+   GPU-composited properties only (transform, opacity, filter on exit).
+   All animations respect prefers-reduced-motion.
+   ========================================================================== */
+
+/* Blueprint 2D grid (48px × 48px) with radial vignette mask */
+.backdrop-grid {
+  position: relative;
+}
+.backdrop-grid::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(to right, rgb(var(--line-rgb) / var(--grid-alpha)) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--line-rgb) / var(--grid-alpha)) 1px, transparent 1px);
+  background-size: var(--grid-step) var(--grid-step);
+  background-position: top center;
+  -webkit-mask-image: radial-gradient(100% 90% at 50% 35%, #000 50%, rgba(0, 0, 0, 0.35) 100%);
+  mask-image: radial-gradient(100% 90% at 50% 35%, #000 50%, rgba(0, 0, 0, 0.35) 100%);
+  transition: opacity 0.6s var(--ease-out);
+}
+
+/* Exact .spotlight hover card (cursor radial fill + 1px masked border) */
+.spotlight {
+  position: relative;
+  --x: 50%;
+  --y: 50%;
+  transition:
+    transform 0.3s var(--ease-out),
+    border-color 0.3s var(--ease-out);
+}
+
+.spotlight::before,
+.spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out);
+}
+
+.spotlight::before {
+  background: radial-gradient(
+    420px circle at var(--x) var(--y),
+    rgba(143, 166, 255, 0.14),
+    transparent 45%
+  );
+  z-index: 0;
+}
+
+.spotlight::after {
+  padding: 1px;
+  background: radial-gradient(
+    240px circle at var(--x) var(--y),
+    rgba(143, 166, 255, 0.75),
+    transparent 65%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 2;
+}
+
+.spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+
+.spotlight:hover {
+  transform: translateY(-3px);
+  border-color: rgb(var(--line-rgb) / 0.25);
+}
+
+.spotlight:hover::before,
+.spotlight:hover::after {
+  opacity: 1;
+}
+
+/* Exact .pill interactive feel */
+.pill-koda {
+  transition:
+    transform 0.18s var(--ease-out),
+    background-color 0.18s var(--ease-out),
+    border-color 0.18s var(--ease-out);
+}
+.pill-koda:hover {
+  transform: translateY(-1px);
+}
+.pill-koda:active {
+  transform: scale(0.97);
+}
+
+/* Fail-safe scroll reveal (never stuck at opacity: 0) */
+.reveal {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.6s var(--ease-out),
+    transform 0.6s var(--ease-out),
+    filter 0.6s var(--ease-out);
+  will-change: opacity, transform;
+}
+
+.reveal.reveal-pending {
+  opacity: 0;
+  transform: translateY(20px);
+  filter: blur(4px);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+/* Link arrow hover shift */
+.link-arrow .link-arrow-icon {
+  transition: transform 0.2s var(--ease-out);
+}
+.link-arrow:hover .link-arrow-icon {
+  transform: translate(2px, -2px);
+}
+
+/* Theme icon rotate/scale morph */
+.theme-icon-spin {
+  transition:
+    transform 0.5s var(--ease-out),
+    opacity 0.3s var(--ease-out);
+}
+button:hover .theme-icon-spin {
+  transform: rotate(30deg) scale(1.05);
+}
+
+/* Exact Koda Preloader (.milk-loader) */
+.milk-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: #000000;
+  opacity: 1;
+  transition: opacity 0.7s var(--ease-out);
+}
+
+.milk-loader-stage {
+  transition:
+    transform 0.7s var(--ease-out),
+    filter 0.7s var(--ease-out),
+    opacity 0.7s var(--ease-out);
+}
+
+.milk-loader[data-phase='leaving'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.milk-loader[data-phase='leaving'] .milk-loader-stage {
+  transform: scale(1.12);
+  filter: blur(6px);
+  opacity: 0;
+}
+
+/* Horizontal undulating liquid wave (exact kodafrance.com .milk-fill rhythm) */
+@keyframes milkWaveSlide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-80px);
+  }
+}
+
+.milk-wave-path {
+  animation: milkWaveSlide 1.4s linear infinite;
+  will-change: transform;
+}
+
+/* Page / tab entrance animation */
+@keyframes kodaAppear {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-appear {
+  animation: kodaAppear 0.35s var(--ease-out) both;
+}
+
+/* Opening Hero staggered entrance choreography (kodafrance.com style) */
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.hero-stagger-1 {
+  animation: heroRise 0.65s var(--ease-out) 0.05s both;
+}
+.hero-stagger-2 {
+  animation: heroRise 0.7s var(--ease-out) 0.14s both;
+}
+.hero-stagger-3 {
+  animation: heroRise 0.7s var(--ease-out) 0.24s both;
+}
+.hero-stagger-4 {
+  animation: heroRise 0.8s var(--ease-out) 0.32s both;
+}
+
+/* Honor prefers-reduced-motion globally */
+@media (prefers-reduced-motion: reduce) {
+  .milk-loader {
+    display: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .spotlight:hover {
+    transform: none !important;
+  }
+  .reveal,
+  .reveal.reveal-pending,
+  .reveal.is-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}

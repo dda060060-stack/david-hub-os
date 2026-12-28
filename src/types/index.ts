@@ -1,0 +1,137 @@
+export type TabId = 'dashboard' | 'academic' | 'notebook' | 'cge' | 'focus';
+
+export type DayOfWeek = 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi';
+
+export const DAYS_OF_WEEK: DayOfWeek[] = [
+  'Lundi',
+  'Mardi',
+  'Mercredi',
+  'Jeudi',
+  'Vendredi',
+  'Samedi',
+];
+
+export type Priority = 'haute' | 'moyenne' | 'basse';
+
+export interface Course {
+  id: string;
+  subject: string;
+  day: DayOfWeek;
+  startTime: string; // HH:MM
+  endTime: string;   // HH:MM
+  room: string;
+  teacher: string;
+  notes?: string;
+  color: string; // hex accent
+}
+
+export type EvaluationStatus = 'a_faire' | 'en_cours' | 'rendu';
+
+export interface Evaluation {
+  id: string;
+  title: string;
+  subject: string;
+  dueDate: string; // ISO datetime string (YYYY-MM-DDTHH:mm)
+  coefficient: number;
+  priority: Priority;
+  status: EvaluationStatus;
+  notes?: string;
+}
+
+export type NotebookStatus = 'a_revoir' | 'en_cours' | 'maitrise';
+
+export interface Notebook {
+  id: string;
+  title: string;
+  subject: string;
+  url: string;
+  status: NotebookStatus;
+  chaptersMastered: number;
+  chaptersTotal: number;
+  notes?: string;
+  lastReviewed?: string; // YYYY-MM-DD
+}
+
+export type CgeTaskStatus = 'a_faire' | 'en_cours' | 'terminee';
+
+export interface CgeProject {
+  id: string;
+  title: string;
+  lead: string;
+  deadline: string; // YYYY-MM-DD
+  progress: number; // 0-100
+  description: string;
+  status: 'actif' | 'pause' | 'termine';
+}
+
+export interface CgeTask {
+  id: string;
+  title: string;
+  projectId?: string;
+  status: CgeTaskStatus;
+  priority: Priority;
+  assignee: string;
+  deadline: string; // YYYY-MM-DD
+}
+
+export interface CgeMeeting {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DDTHH:mm
+  location: string;
+  agenda: string;
+  summary: string;
+}
+
+export interface HabitItem {
+  id: string;
+  label: string;
+  category: 'corps' | 'mental' | 'etude' | 'sommeil';
+}
+
+export interface DailyHabitLog {
+  completedIds: string[];
+  wakeUpTime?: string;
+}
+
+export interface FocusSession {
+  id: string;
+  date: string; // YYYY-MM-DD
+  durationMinutes: number;
+  subject?: string;
+  completedAt: string; // ISO timestamp
+}
+
+export interface JournalEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  victory: string;
+  improvement: string;
+  tomorrowGoal: string;
+  mood: 'excellent' | 'bon' | 'moyen' | 'difficile';
+  createdAt: string; // ISO timestamp
+}
+
+export interface FocusSettings {
+  focusMinutes: number;
+  breakMinutes: number;
+  targetWakeUp: string; // HH:MM
+  soundEnabled: boolean;
+}
+
+export interface HubData {
+  courses: Course[];
+  evaluations: Evaluation[];
+  notebooks: Notebook[];
+  cgeProjects: CgeProject[];
+  cgeTasks: CgeTask[];
+  cgeMeetings: CgeMeeting[];
+  habits: HabitItem[];
+  habitLogs: Record<string, DailyHabitLog>; // keyed by YYYY-MM-DD
+  focusSessions: FocusSession[];
+  focusSettings: FocusSettings;
+  journalEntries: JournalEntry[];
+  updatedAt: string;
+}
+
+export type SyncMode = 'local' | 'cloud-signed-out' | 'cloud-syncing' | 'cloud-synced' | 'cloud-error';
