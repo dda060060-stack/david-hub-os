@@ -129,7 +129,6 @@ export function createSeedData(): HubData {
         notes: '25 mots clés du domaine électrique et électronique.',
       },
     ],
-    notebooks: [],
     cgeProjects: [
       {
         id: 'prj_1',

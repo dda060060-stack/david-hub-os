@@ -38,20 +38,6 @@ export interface Evaluation {
   notes?: string;
 }
 
-export type NotebookStatus = 'a_revoir' | 'en_cours' | 'maitrise';
-
-export interface Notebook {
-  id: string;
-  title: string;
-  subject: string;
-  url: string;
-  status: NotebookStatus;
-  chaptersMastered: number;
-  chaptersTotal: number;
-  notes?: string;
-  lastReviewed?: string; // YYYY-MM-DD
-}
-
 export type CgeTaskStatus = 'a_faire' | 'en_cours' | 'terminee';
 
 export interface CgeProject {
@@ -127,7 +113,6 @@ export interface PersonalLinks {
 export interface HubData {
   courses: Course[];
   evaluations: Evaluation[];
-  notebooks: Notebook[];
   cgeProjects: CgeProject[];
   cgeTasks: CgeTask[];
   cgeMeetings: CgeMeeting[];

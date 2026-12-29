@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="David HUB OS Icon">
-  <!-- Monochrome square mark for compact header/footer -->
-  <rect x="2" y="2" width="36" height="36" rx="10" stroke="currentColor" stroke-width="2" />
-  <path d="M12 14h10a6 6 0 0 1 0 12H12V14Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-  <circle cx="29" cy="20" r="2.2" fill="currentColor" />
-</svg>

@@ -18,13 +18,13 @@ import {
   HabitItem,
   HubData,
   JournalEntry,
-  Notebook,
   PersonalLinks,
   SyncMode,
 } from '../types';
 import { createSeedData } from '../data/seedData';
 import { auth, googleProvider, isFirebaseConfigured } from '../services/firebase';
 import {
+  clearLocalData,
   exportHubDataJson,
   fetchCloudData,
   loadLocalData,
@@ -59,10 +59,6 @@ interface HubContextValue {
   addEvaluation: (ev: Omit<Evaluation, 'id'>) => void;
   updateEvaluation: (id: string, patch: Partial<Omit<Evaluation, 'id'>>) => void;
   deleteEvaluation: (id: string) => void;
-  // Notebooks
-  addNotebook: (nb: Omit<Notebook, 'id'>) => void;
-  updateNotebook: (id: string, patch: Partial<Omit<Notebook, 'id'>>) => void;
-  deleteNotebook: (id: string) => void;
   // CGE Projects
   addCgeProject: (project: Omit<CgeProject, 'id'>) => void;
   updateCgeProject: (id: string, patch: Partial<Omit<CgeProject, 'id'>>) => void;
@@ -105,6 +101,7 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const ignoreNextCloudSave = useRef(false);
   const cloudSaveTimer = useRef<number | null>(null);
+  const prevUidRef = useRef<string | null>(null);
 
   // Observe Firebase Auth state if configured
   useEffect(() => {
@@ -114,25 +111,39 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const unsubAuth = onAuthStateChanged(auth, async (nextUser) => {
+      const previousUid = prevUidRef.current;
+      prevUidRef.current = nextUser?.uid ?? null;
+
       setUser(nextUser);
       setSyncError(null);
+
+      // Cancel any pending debounced cloud save from the previous account
+      if (cloudSaveTimer.current) {
+        window.clearTimeout(cloudSaveTimer.current);
+        cloudSaveTimer.current = null;
+      }
+
       if (!nextUser) {
-        // Immediately wipe any previous user's personal links from memory
-        setData((prev) => ({
-          ...prev,
-          notebooks: [],
-          personalLinks: {},
-        }));
+        // Only purge localStorage when leaving an authenticated session
+        if (previousUid) {
+          clearLocalData();
+          ignoreNextCloudSave.current = true;
+          setData(createSeedData());
+        } else {
+          setData((prev) => ({ ...prev, personalLinks: {} }));
+        }
         setSyncMode('cloud-signed-out');
         return;
       }
 
-      // Immediately clear previous account's personal links before fetching the new account
-      setData((prev) => ({
-        ...prev,
-        notebooks: [],
-        personalLinks: {},
-      }));
+      // Immediately purge previous account's cached data before loading the new account
+      if (previousUid && previousUid !== nextUser.uid) {
+        clearLocalData();
+        ignoreNextCloudSave.current = true;
+        setData(createSeedData());
+      } else {
+        setData((prev) => ({ ...prev, personalLinks: {} }));
+      }
 
       setSyncMode('cloud-syncing');
       try {
@@ -143,7 +154,6 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const merged: HubData = {
             ...seed,
             ...remote,
-            notebooks: [],
             personalLinks: remote.personalLinks ?? {},
             focusSettings: { ...seed.focusSettings, ...(remote.focusSettings ?? {}) },
             habitLogs: remote.habitLogs ?? {},
@@ -151,9 +161,11 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setData(merged);
           saveLocalData(merged);
         } else {
-          // Seed cloud with current local state (without legacy notebooks) on first sign-in
-          const localNow = { ...loadLocalData(), notebooks: [], personalLinks: {} };
-          await saveCloudData(nextUser.uid, localNow);
+          // Seed cloud with clean initial state on first sign-in
+          const fresh = { ...createSeedData(), personalLinks: {} };
+          setData(fresh);
+          saveLocalData(fresh);
+          await saveCloudData(nextUser.uid, fresh);
         }
         setSyncMode('cloud-synced');
       } catch {
@@ -181,6 +193,7 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const merged: HubData = {
             ...seed,
             ...remote,
+            personalLinks: remote.personalLinks ?? {},
             focusSettings: { ...seed.focusSettings, ...(remote.focusSettings ?? {}) },
             habitLogs: remote.habitLogs ?? {},
           };
@@ -295,6 +308,13 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const signOutUser = useCallback(async () => {
+    if (cloudSaveTimer.current) {
+      window.clearTimeout(cloudSaveTimer.current);
+      cloudSaveTimer.current = null;
+    }
+    clearLocalData();
+    ignoreNextCloudSave.current = true;
+    setData(createSeedData());
     if (!auth) return;
     await signOut(auth);
   }, []);
@@ -356,37 +376,6 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       commit((prev) => ({
         ...prev,
         evaluations: prev.evaluations.filter((e) => e.id !== id),
-      }));
-    },
-    [commit]
-  );
-
-  // Notebooks CRUD
-  const addNotebook = useCallback(
-    (nb: Omit<Notebook, 'id'>) => {
-      commit((prev) => ({
-        ...prev,
-        notebooks: [...prev.notebooks, { ...nb, id: uid('nb') }],
-      }));
-    },
-    [commit]
-  );
-
-  const updateNotebook = useCallback(
-    (id: string, patch: Partial<Omit<Notebook, 'id'>>) => {
-      commit((prev) => ({
-        ...prev,
-        notebooks: prev.notebooks.map((n) => (n.id === id ? { ...n, ...patch } : n)),
-      }));
-    },
-    [commit]
-  );
-
-  const deleteNotebook = useCallback(
-    (id: string) => {
-      commit((prev) => ({
-        ...prev,
-        notebooks: prev.notebooks.filter((n) => n.id !== id),
       }));
     },
     [commit]
@@ -653,9 +642,6 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addEvaluation,
       updateEvaluation,
       deleteEvaluation,
-      addNotebook,
-      updateNotebook,
-      deleteNotebook,
       addCgeProject,
       updateCgeProject,
       deleteCgeProject,
@@ -696,9 +682,6 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addEvaluation,
       updateEvaluation,
       deleteEvaluation,
-      addNotebook,
-      updateNotebook,
-      deleteNotebook,
       addCgeProject,
       updateCgeProject,
       deleteCgeProject,

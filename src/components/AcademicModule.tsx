@@ -15,8 +15,6 @@ import { useHub } from '../context/HubContext';
 import { Modal } from './Modal';
 import { formatFrenchDate, getCountdown, getFutureDateTimeInput, timeToMinutes } from '../utils/date';
 
-const COLOR_OPTIONS = ['#C6D5FC', '#7A81A1', '#23A55A', '#D97706', '#3B5BDB', '#94A3B8'];
-
 export const AcademicModule: React.FC = () => {
   const {
     data,
@@ -49,7 +47,7 @@ export const AcademicModule: React.FC = () => {
     room: '',
     teacher: '',
     notes: '',
-    color: COLOR_OPTIONS[0],
+    color: '#FFFFFF',
   });
 
   // Evaluation modal state
@@ -75,7 +73,7 @@ export const AcademicModule: React.FC = () => {
       room: '',
       teacher: '',
       notes: '',
-      color: COLOR_OPTIONS[0],
+      color: '#FFFFFF',
     });
     setCourseModalOpen(true);
   };
@@ -539,25 +537,6 @@ export const AcademicModule: React.FC = () => {
               placeholder="Chapitre prévu, matériel à apporter…"
               className="hub-input resize-none"
             />
-          </div>
-          <div>
-            <label className="hub-label">Repère couleur</label>
-            <div className="flex gap-2">
-              {COLOR_OPTIONS.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  onClick={() => setCourseForm({ ...courseForm, color: hex })}
-                  className={`h-7 w-7 rounded-full border-2 transition ${
-                    courseForm.color === hex
-                      ? 'scale-110 border-fg-strong'
-                      : 'border-transparent opacity-70'
-                  }`}
-                  style={{ backgroundColor: hex }}
-                  aria-label={hex}
-                />
-              ))}
-            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setCourseModalOpen(false)} className="hub-btn-secondary">
