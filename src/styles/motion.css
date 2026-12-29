@@ -556,6 +556,24 @@ button:hover .theme-icon-spin {
   will-change: transform;
 }
 
+/* Subtle breathing animation for Projet Génie Électrique SVG emblem */
+@keyframes projectBoltBreath {
+  0%,
+  100% {
+    opacity: 0.88;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.project-emblem-bolt {
+  transform-origin: center;
+  animation: projectBoltBreath 3.6s ease-in-out infinite;
+}
+
 /* Calm ripple wave for floating TasksBubble (stops on hover, respects reduced-motion) */
 @keyframes tasksBubbleRipple {
   0% {
@@ -781,7 +799,8 @@ button:hover .theme-icon-spin {
   .hero-dot-pulse,
   .hero-kenburns-a,
   .hero-kenburns-b,
-  .hero-segment-fill {
+  .hero-segment-fill,
+  .project-emblem-bolt {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;

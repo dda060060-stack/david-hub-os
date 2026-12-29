@@ -1,133 +1,92 @@
-import React, { useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  Cpu,
-  Edit3,
-  FileText,
-  FolderKanban,
-  MapPin,
-  Plus,
-  Trash2,
-} from 'lucide-react';
-import { CgeMeeting, CgeProject, CgeTask, CgeTaskStatus, Priority } from '../types';
+import React, { useMemo, useState } from 'react';
+import { FolderPlus, Plus } from 'lucide-react';
+import { CgeProject } from '../types';
 import { useHub } from '../context/HubContext';
 import { Modal } from './Modal';
-import { formatFrenchDate, getDateKeyOffset, getFutureDateTimeInput } from '../utils/date';
+import { getDateKeyOffset } from '../utils/date';
+import { ProjectEmblem } from './projects/ProjectEmblem';
+import { ProjectBentoCard, getBentoColSpanClass } from './projects/ProjectBentoCard';
+import { ProjectDetailModal } from './projects/ProjectDetailModal';
+import { ProjectSubmitTab } from './projects/ProjectSubmitTab';
 
-const KANBAN_COLUMNS: { id: CgeTaskStatus; label: string; accent: string }[] = [
-  { id: 'a_faire', label: 'À faire', accent: 'text-fg-muted border-line bg-surface-deep' },
-  { id: 'en_cours', label: 'En cours', accent: 'text-ink border-fg-strong bg-fg-strong' },
-  { id: 'terminee', label: 'Terminées', accent: 'text-fg-strong border-fg/15 bg-fg/[0.06]' },
-];
+type ProjectTab = 'ongoing' | 'completed' | 'submit';
+
+const ADMIN_EMAIL = 'dda060060@gmail.com';
 
 export const CgeModule: React.FC = () => {
-  const {
-    data,
-    addCgeProject,
-    updateCgeProject,
-    deleteCgeProject,
-    addCgeTask,
-    updateCgeTask,
-    moveCgeTask,
-    deleteCgeTask,
-    addCgeMeeting,
-    updateCgeMeeting,
-    deleteCgeMeeting,
-  } = useHub();
+  const { data, user, addCgeProject, updateCgeProject, deleteCgeProject } = useHub();
+  const isAdmin = user?.email === ADMIN_EMAIL;
 
-  const [subTab, setSubTab] = useState<'kanban' | 'projects' | 'meetings'>('kanban');
+  const [activeTab, setActiveTab] = useState<ProjectTab>('ongoing');
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
-  const [taskModalOpen, setTaskModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<CgeTask | null>(null);
-  const [taskForm, setTaskForm] = useState<Omit<CgeTask, 'id'>>({
-    title: '',
-    projectId: '',
-    status: 'a_faire',
-    priority: 'moyenne',
-    assignee: 'David',
-    deadline: getDateKeyOffset(5),
-  });
-
+  // Admin-only create/edit project modal
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<CgeProject | null>(null);
+  const [skillsInput, setSkillsInput] = useState('');
   const [projectForm, setProjectForm] = useState<Omit<CgeProject, 'id'>>({
     title: '',
-    lead: 'David',
-    deadline: getDateKeyOffset(21),
+    lead: 'Hub TechGenie',
+    deadline: getDateKeyOffset(30),
     progress: 0,
     description: '',
     status: 'actif',
-  });
-
-  const [meetingModalOpen, setMeetingModalOpen] = useState(false);
-  const [editingMeeting, setEditingMeeting] = useState<CgeMeeting | null>(null);
-  const [meetingForm, setMeetingForm] = useState<Omit<CgeMeeting, 'id'>>({
-    title: '',
-    date: getFutureDateTimeInput(3, 17, 30),
-    location: 'Salle projet',
-    agenda: '',
+    imageUrl: '',
+    domain: '',
     summary: '',
+    team: '',
+    demoUrl: '',
+    skillsNeeded: [],
   });
 
-  const openNewTask = (status: CgeTaskStatus = 'a_faire') => {
-    setEditingTask(null);
-    setTaskForm({
-      title: '',
-      projectId: data.cgeProjects[0]?.id ?? '',
-      status,
-      priority: 'moyenne',
-      assignee: 'David',
-      deadline: getDateKeyOffset(5),
-    });
-    setTaskModalOpen(true);
-  };
+  const ongoingProjects = useMemo(
+    () => data.cgeProjects.filter((p) => p.status !== 'termine'),
+    [data.cgeProjects]
+  );
 
-  const openEditTask = (t: CgeTask) => {
-    setEditingTask(t);
-    setTaskForm({
-      title: t.title,
-      projectId: t.projectId ?? '',
-      status: t.status,
-      priority: t.priority,
-      assignee: t.assignee,
-      deadline: t.deadline,
-    });
-    setTaskModalOpen(true);
-  };
+  const completedProjects = useMemo(
+    () => data.cgeProjects.filter((p) => p.status === 'termine'),
+    [data.cgeProjects]
+  );
 
-  const handleSaveTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!taskForm.title.trim()) return;
-    const payload = { ...taskForm, projectId: taskForm.projectId || undefined };
-    if (editingTask) updateCgeTask(editingTask.id, payload);
-    else addCgeTask(payload);
-    setTaskModalOpen(false);
-  };
+  const displayedProjects = activeTab === 'completed' ? completedProjects : ongoingProjects;
 
   const openNewProject = () => {
     setEditingProject(null);
+    setSkillsInput('');
     setProjectForm({
       title: '',
-      lead: 'David',
-      deadline: getDateKeyOffset(21),
+      lead: 'Hub TechGenie',
+      deadline: getDateKeyOffset(30),
       progress: 0,
       description: '',
-      status: 'actif',
+      status: activeTab === 'completed' ? 'termine' : 'actif',
+      imageUrl: '',
+      domain: '',
+      summary: '',
+      team: '',
+      demoUrl: '',
+      skillsNeeded: [],
     });
     setProjectModalOpen(true);
   };
 
-  const openEditProject = (p: CgeProject) => {
-    setEditingProject(p);
+  const openEditProject = (project: CgeProject) => {
+    setEditingProject(project);
+    setSkillsInput((project.skillsNeeded ?? []).join(', '));
     setProjectForm({
-      title: p.title,
-      lead: p.lead,
-      deadline: p.deadline,
-      progress: p.progress,
-      description: p.description,
-      status: p.status,
+      title: project.title,
+      lead: project.lead,
+      deadline: project.deadline,
+      progress: project.progress,
+      description: project.description,
+      status: project.status,
+      imageUrl: project.imageUrl ?? '',
+      domain: project.domain ?? '',
+      summary: project.summary ?? '',
+      team: project.team ?? '',
+      demoUrl: project.demoUrl ?? '',
+      skillsNeeded: project.skillsNeeded ?? [],
     });
     setProjectModalOpen(true);
   };
@@ -135,613 +94,332 @@ export const CgeModule: React.FC = () => {
   const handleSaveProject = (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectForm.title.trim()) return;
-    if (editingProject) updateCgeProject(editingProject.id, projectForm);
-    else addCgeProject(projectForm);
+
+    const skills = skillsInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const payload: Omit<CgeProject, 'id'> = {
+      ...projectForm,
+      title: projectForm.title.trim(),
+      description: projectForm.description.trim(),
+      imageUrl: projectForm.imageUrl?.trim() || undefined,
+      domain: projectForm.domain?.trim() || undefined,
+      summary: projectForm.summary?.trim() || undefined,
+      team: projectForm.team?.trim() || undefined,
+      demoUrl: projectForm.demoUrl?.trim() || undefined,
+      skillsNeeded: skills.length > 0 ? skills : undefined,
+    };
+
+    if (editingProject) updateCgeProject(editingProject.id, payload);
+    else addCgeProject(payload);
+
     setProjectModalOpen(false);
   };
 
-  const openNewMeeting = () => {
-    setEditingMeeting(null);
-    setMeetingForm({
-      title: '',
-      date: getFutureDateTimeInput(3, 17, 30),
-      location: 'Salle projet',
-      agenda: '',
-      summary: '',
-    });
-    setMeetingModalOpen(true);
+  const handleDeleteProject = (project: CgeProject) => {
+    if (window.confirm(`Supprimer le projet « ${project.title} » ?`)) {
+      deleteCgeProject(project.id);
+    }
   };
 
-  const openEditMeeting = (m: CgeMeeting) => {
-    setEditingMeeting(m);
-    setMeetingForm({
-      title: m.title,
-      date: m.date,
-      location: m.location,
-      agenda: m.agenda,
-      summary: m.summary,
-    });
-    setMeetingModalOpen(true);
+  const handleOpenProject = (project: CgeProject) => {
+    const idx = displayedProjects.findIndex((p) => p.id === project.id);
+    if (idx >= 0) setSelectedIndex(idx);
   };
 
-  const handleSaveMeeting = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!meetingForm.title.trim()) return;
-    if (editingMeeting) updateCgeMeeting(editingMeeting.id, meetingForm);
-    else addCgeMeeting(meetingForm);
-    setMeetingModalOpen(false);
-  };
-
-  const primaryActionLabel =
-    subTab === 'kanban'
-      ? 'Nouvelle tâche'
-      : subTab === 'projects'
-        ? 'Nouveau projet'
-        : 'Nouvelle réunion';
-
-  const handlePrimaryAction = () => {
-    if (subTab === 'kanban') openNewTask('a_faire');
-    else if (subTab === 'projects') openNewProject();
-    else openNewMeeting();
+  const handleTabChange = (next: ProjectTab) => {
+    setSelectedIndex(null);
+    setActiveTab(next);
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header */}
+    <div className="space-y-6 pb-12 animate-appear">
+      {/* Header with dedicated vector emblem */}
       <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="font-display flex items-center gap-2.5 text-2xl font-extrabold text-fg-strong">
-            <Cpu className="h-6 w-6 shrink-0 text-fg-strong" />
-            <span className="truncate">Projet Génie Électrique</span>
-          </h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            Pilotage séparé des projets techniques, tâches Kanban, réunions et comptes-rendus.
-          </p>
+        <div className="flex items-start gap-4">
+          <ProjectEmblem />
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg-strong sm:text-3xl">
+              Projet Génie Électrique
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-fg-muted">
+              Découvrez nos projets en cours et réalisés, rejoignez une équipe ou proposez votre
+              idée.
+            </p>
+          </div>
         </div>
-        <button type="button" onClick={handlePrimaryAction} className="hub-btn-primary shrink-0">
-          <Plus className="h-4 w-4" />
-          {primaryActionLabel}
-        </button>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {isAdmin && activeTab !== 'submit' && (
+            <button type="button" onClick={openNewProject} className="hub-btn-secondary">
+              <Plus className="h-4 w-4" />
+              Ajouter
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => handleTabChange('submit')}
+            className="hub-btn-blue rounded-full px-5"
+          >
+            <Plus className="h-4 w-4" />
+            Soumettre un projet
+          </button>
+        </div>
       </header>
 
-      {/* Sub-tabs */}
-      <div className="inline-flex flex-wrap rounded-full border border-line bg-surface p-1">
+      {/* Exactly 3 public tabs: En cours / Réalisés / Soumettre */}
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="tablist"
+        aria-label="Sections Projet Génie Électrique"
+      >
         <button
           type="button"
-          onClick={() => setSubTab('kanban')}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-            subTab === 'kanban'
-              ? 'bg-fg/[0.1] text-fg-strong'
-              : 'text-fg-muted hover:text-fg-strong'
+          role="tab"
+          aria-selected={activeTab === 'ongoing'}
+          onClick={() => handleTabChange('ongoing')}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+            activeTab === 'ongoing'
+              ? 'bg-fg-strong text-ink'
+              : 'border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong'
           }`}
         >
-          <FolderKanban className="h-4 w-4" />
-          Kanban ({data.cgeTasks.length})
+          <span>En cours</span>
+          <span
+            className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+              activeTab === 'ongoing' ? 'bg-ink/15 text-ink' : 'bg-fg/10 text-fg-subtle'
+            }`}
+          >
+            {ongoingProjects.length}
+          </span>
         </button>
+
         <button
           type="button"
-          onClick={() => setSubTab('projects')}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-            subTab === 'projects'
-              ? 'bg-fg/[0.1] text-fg-strong'
-              : 'text-fg-muted hover:text-fg-strong'
+          role="tab"
+          aria-selected={activeTab === 'completed'}
+          onClick={() => handleTabChange('completed')}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+            activeTab === 'completed'
+              ? 'bg-fg-strong text-ink'
+              : 'border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong'
           }`}
         >
-          <Cpu className="h-4 w-4" />
-          Projets ({data.cgeProjects.length})
+          <span>Réalisés</span>
+          <span
+            className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+              activeTab === 'completed' ? 'bg-ink/15 text-ink' : 'bg-fg/10 text-fg-subtle'
+            }`}
+          >
+            {completedProjects.length}
+          </span>
         </button>
+
         <button
           type="button"
-          onClick={() => setSubTab('meetings')}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-            subTab === 'meetings'
-              ? 'bg-fg/[0.1] text-fg-strong'
-              : 'text-fg-muted hover:text-fg-strong'
+          role="tab"
+          aria-selected={activeTab === 'submit'}
+          onClick={() => handleTabChange('submit')}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+            activeTab === 'submit'
+              ? 'bg-fg-strong text-ink'
+              : 'border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong'
           }`}
         >
-          <FileText className="h-4 w-4" />
-          Réunions &amp; CR ({data.cgeMeetings.length})
+          <span>Soumettre</span>
         </button>
       </div>
 
-      {/* KANBAN */}
-      {subTab === 'kanban' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {KANBAN_COLUMNS.map((col, colIdx) => {
-            const tasks = data.cgeTasks.filter((t) => t.status === col.id);
-            return (
-              <div key={col.id} className="hub-card flex flex-col p-4">
-                <div className="mb-3 flex items-center justify-between border-b border-line pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${col.accent}`}
-                    >
-                      {col.label}
-                    </span>
-                    <span className="font-mono text-xs text-fg-subtle tabular-nums">
-                      {tasks.length}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => openNewTask(col.id)}
-                    className="rounded-full p-1 text-fg-muted transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
-                    title="Ajouter une tâche ici"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-
-                {tasks.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-line py-8 text-xs text-fg-subtle">
-                    Aucune tâche
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {tasks.map((t) => {
-                      const project = data.cgeProjects.find((p) => p.id === t.projectId);
-                      return (
-                        <div
-                          key={t.id}
-                          className="hub-subcard p-3.5 transition-colors hover:border-line-strong"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span
-                              className={
-                                t.priority === 'haute' ? 'hub-chip-solid' : 'hub-chip'
-                              }
-                            >
-                              {t.priority}
-                            </span>
-                            <div className="flex items-center gap-0.5">
-                              <button
-                                type="button"
-                                onClick={() => openEditTask(t)}
-                                className="rounded-full p-1 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
-                                title="Modifier"
-                              >
-                                <Edit3 className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteCgeTask(t.id)}
-                                className="rounded-full p-1 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
-                                title="Supprimer"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
-
-                          <h4 className="mt-2 text-sm font-medium text-fg-strong">{t.title}</h4>
-                          <p className="mt-1 font-mono text-[11px] text-fg-subtle">
-                            {project ? project.title : 'Projet Général'}
-                          </p>
-
-                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[11px] text-fg-muted">
-                            <span className="truncate">
-                              {t.assignee} · {formatFrenchDate(t.deadline)}
-                            </span>
-                            <div className="flex shrink-0 items-center gap-1">
-                              {colIdx > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => moveCgeTask(t.id, KANBAN_COLUMNS[colIdx - 1].id)}
-                                  className="rounded-full border border-line bg-surface p-1 text-fg-muted hover:border-fg-strong hover:text-fg-strong"
-                                  title={`Déplacer vers ${KANBAN_COLUMNS[colIdx - 1].label}`}
-                                >
-                                  <ArrowLeft className="h-3 w-3" />
-                                </button>
-                              )}
-                              {colIdx < KANBAN_COLUMNS.length - 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => moveCgeTask(t.id, KANBAN_COLUMNS[colIdx + 1].id)}
-                                  className="rounded-full border border-line bg-surface p-1 text-fg-muted hover:border-fg-strong hover:text-fg-strong"
-                                  title={`Déplacer vers ${KANBAN_COLUMNS[colIdx + 1].label}`}
-                                >
-                                  <ArrowRight className="h-3 w-3" />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+      {/* Tab panels */}
+      {activeTab === 'submit' ? (
+        <ProjectSubmitTab />
+      ) : displayedProjects.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface px-6 py-16 text-center sm:rounded-3xl">
+          <FolderPlus className="h-9 w-9 text-fg-subtle" />
+          <p className="mt-3 font-display text-base font-bold text-fg-strong">
+            {activeTab === 'completed'
+              ? 'Aucun projet réalisé pour le moment.'
+              : 'Aucun projet en cours pour le moment.'}
+          </p>
+          <p className="mt-1 max-w-md text-sm text-fg-muted">
+            Vous avez une idée technique ou un prototype à lancer avec la communauté ?
+          </p>
+          <button
+            type="button"
+            onClick={() => handleTabChange('submit')}
+            className="hub-btn-blue mt-5 rounded-full px-5"
+          >
+            Soumettre un projet
+          </button>
+        </div>
+      ) : (
+        <div className="grid auto-rows-[220px] grid-cols-1 gap-4 sm:auto-rows-[245px] sm:gap-5 md:grid-cols-2 lg:grid-cols-12">
+          {displayedProjects.map((project, idx) => (
+            <ProjectBentoCard
+              key={project.id}
+              project={project}
+              colSpanClass={getBentoColSpanClass(displayedProjects.length, idx)}
+              isAdmin={isAdmin}
+              onOpen={handleOpenProject}
+              onEdit={isAdmin ? openEditProject : undefined}
+              onDelete={isAdmin ? handleDeleteProject : undefined}
+            />
+          ))}
         </div>
       )}
 
-      {/* PROJECTS */}
-      {subTab === 'projects' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.cgeProjects.map((p) => {
-            const linkedTasks = data.cgeTasks.filter((t) => t.projectId === p.id);
-            const doneTasks = linkedTasks.filter((t) => t.status === 'terminee').length;
-            return (
-              <div key={p.id} className="hub-card-hover flex flex-col justify-between p-5">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={
-                        p.status === 'actif' ? 'hub-chip-solid' : 'hub-chip'
-                      }
-                    >
-                      {p.status}
-                    </span>
-                    <div className="flex gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => openEditProject(p)}
-                        className="rounded-full p-1.5 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
-                      >
-                        <Edit3 className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteCgeProject(p.id)}
-                        className="rounded-full p-1.5 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <h3 className="mt-3 text-lg font-semibold text-fg-strong">{p.title}</h3>
-                  <p className="mt-1 text-xs text-fg-muted">
-                    Responsable : {p.lead} · Échéance : {formatFrenchDate(p.deadline)}
-                  </p>
-                  {p.description && (
-                    <p className="mt-3 text-sm leading-relaxed text-fg-muted">{p.description}</p>
-                  )}
-                </div>
+      {/* Lightbox detail modal (portal, keyboard nav, WhatsApp CTA) */}
+      <ProjectDetailModal
+        projects={displayedProjects}
+        activeIndex={selectedIndex}
+        onSelectIndex={setSelectedIndex}
+        onClose={() => setSelectedIndex(null)}
+      />
 
-                <div className="mt-5 border-t border-line pt-4">
-                  <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="text-fg-muted">
-                      Avancement ({doneTasks}/{linkedTasks.length} tâches)
-                    </span>
-                    <span className="font-mono font-bold text-fg-strong tabular-nums">
-                      {p.progress}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={p.progress}
-                    onChange={(e) => updateCgeProject(p.id, { progress: Number(e.target.value) })}
-                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-fg/[0.12] accent-brand-blue"
-                  />
-                </div>
+      {/* Admin-only Create / Edit Project Modal */}
+      {isAdmin && (
+        <Modal
+          open={projectModalOpen}
+          onClose={() => setProjectModalOpen(false)}
+          title={editingProject ? 'Modifier le projet' : 'Nouveau projet'}
+        >
+          <form onSubmit={handleSaveProject} className="space-y-4">
+            <div>
+              <label className="hub-label">Nom du projet *</label>
+              <input
+                required
+                value={projectForm.title}
+                onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
+                placeholder="Ex : Banc didactique solaire"
+                className="hub-input"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="hub-label">Domaine (optionnel)</label>
+                <input
+                  value={projectForm.domain ?? ''}
+                  onChange={(e) => setProjectForm({ ...projectForm, domain: e.target.value })}
+                  placeholder="Ex : Solaire, Automatisme, Robotique"
+                  className="hub-input"
+                />
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* MEETINGS & SUMMARIES */}
-      {subTab === 'meetings' && (
-        <div className="space-y-4">
-          {[...data.cgeMeetings]
-            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-            .map((m) => (
-              <div key={m.id} className="hub-card p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
-                      <span className="inline-flex items-center gap-1 font-mono text-fg-muted">
-                        <CalendarDays className="h-3.5 w-3.5" />
-                        {formatFrenchDate(m.date, true)}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5 text-fg-subtle" />
-                        {m.location}
-                      </span>
-                    </div>
-                    <h3 className="mt-1.5 text-lg font-semibold text-fg-strong">{m.title}</h3>
-                  </div>
-                  <div className="flex shrink-0 gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => openEditMeeting(m)}
-                      className="rounded-full p-1.5 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
-                      title="Modifier"
-                    >
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteCgeMeeting(m.id)}
-                      className="rounded-full p-1.5 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
-                      title="Supprimer"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="hub-subcard p-3.5">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">
-                      Ordre du jour
-                    </p>
-                    <p className="mt-1.5 whitespace-pre-line text-sm text-fg">
-                      {m.agenda || 'Non précisé.'}
-                    </p>
-                  </div>
-                  <div className="hub-subcard p-3.5">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-strong">
-                      Compte-rendu rapide
-                    </p>
-                    <p className="mt-1.5 whitespace-pre-line text-sm text-fg">
-                      {m.summary || 'À compléter après la réunion.'}
-                    </p>
-                  </div>
-                </div>
+              <div>
+                <label className="hub-label">Statut</label>
+                <select
+                  value={projectForm.status}
+                  onChange={(e) =>
+                    setProjectForm({
+                      ...projectForm,
+                      status: e.target.value as CgeProject['status'],
+                    })
+                  }
+                  className="hub-select"
+                >
+                  <option value="actif">En cours</option>
+                  <option value="pause">En pause</option>
+                  <option value="termine">Réalisé</option>
+                </select>
               </div>
-            ))}
-        </div>
+            </div>
+
+            <div>
+              <label className="hub-label">Résumé court (carte Bento, optionnel)</label>
+              <input
+                value={projectForm.summary ?? ''}
+                onChange={(e) => setProjectForm({ ...projectForm, summary: e.target.value })}
+                placeholder="Une phrase concise affichée sur la carte"
+                className="hub-input"
+              />
+            </div>
+
+            <div>
+              <label className="hub-label">Description complète *</label>
+              <textarea
+                required
+                rows={3}
+                value={projectForm.description}
+                onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
+                className="hub-input resize-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="hub-label">Équipe / Responsable</label>
+                <input
+                  value={projectForm.team ?? projectForm.lead}
+                  onChange={(e) =>
+                    setProjectForm({ ...projectForm, team: e.target.value, lead: e.target.value })
+                  }
+                  className="hub-input"
+                />
+              </div>
+              <div>
+                <label className="hub-label">Avancement : {projectForm.progress}%</label>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={projectForm.progress}
+                  onChange={(e) =>
+                    setProjectForm({ ...projectForm, progress: Number(e.target.value) })
+                  }
+                  className="mt-2 h-2 w-full cursor-pointer accent-brand-blue"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="hub-label">Compétences recherchées (séparées par des virgules)</label>
+              <input
+                value={skillsInput}
+                onChange={(e) => setSkillsInput(e.target.value)}
+                placeholder="Ex : Arduino, KiCad, Solaire PV"
+                className="hub-input"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="hub-label">Image URL (optionnel, https://)</label>
+                <input
+                  value={projectForm.imageUrl ?? ''}
+                  onChange={(e) => setProjectForm({ ...projectForm, imageUrl: e.target.value })}
+                  placeholder="https://…"
+                  className="hub-input"
+                />
+              </div>
+              <div>
+                <label className="hub-label">Lien démo / doc (optionnel, https://)</label>
+                <input
+                  value={projectForm.demoUrl ?? ''}
+                  onChange={(e) => setProjectForm({ ...projectForm, demoUrl: e.target.value })}
+                  placeholder="https://…"
+                  className="hub-input"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setProjectModalOpen(false)}
+                className="hub-btn-secondary"
+              >
+                Annuler
+              </button>
+              <button type="submit" className="hub-btn-blue">
+                {editingProject ? 'Enregistrer' : 'Créer'}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
-
-      {/* Task Modal */}
-      <Modal
-        open={taskModalOpen}
-        onClose={() => setTaskModalOpen(false)}
-        title={editingTask ? 'Modifier la tâche' : 'Nouvelle tâche'}
-      >
-        <form onSubmit={handleSaveTask} className="space-y-4">
-          <div>
-            <label className="hub-label">Titre de la tâche *</label>
-            <input
-              required
-              value={taskForm.title}
-              onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
-              placeholder="Ex : Valider le schéma unifilaire"
-              className="hub-input"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="hub-label">Projet associé</label>
-              <select
-                value={taskForm.projectId}
-                onChange={(e) => setTaskForm({ ...taskForm, projectId: e.target.value })}
-                className="hub-select"
-              >
-                <option value="">Général (Projet Génie Électrique)</option>
-                {data.cgeProjects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="hub-label">Responsable</label>
-              <input
-                value={taskForm.assignee}
-                onChange={(e) => setTaskForm({ ...taskForm, assignee: e.target.value })}
-                className="hub-input"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="hub-label">Colonne</label>
-              <select
-                value={taskForm.status}
-                onChange={(e) =>
-                  setTaskForm({ ...taskForm, status: e.target.value as CgeTaskStatus })
-                }
-                className="hub-select"
-              >
-                <option value="a_faire">À faire</option>
-                <option value="en_cours">En cours</option>
-                <option value="terminee">Terminée</option>
-              </select>
-            </div>
-            <div>
-              <label className="hub-label">Priorité</label>
-              <select
-                value={taskForm.priority}
-                onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value as Priority })}
-                className="hub-select"
-              >
-                <option value="haute">Haute</option>
-                <option value="moyenne">Moyenne</option>
-                <option value="basse">Basse</option>
-              </select>
-            </div>
-            <div>
-              <label className="hub-label">Deadline</label>
-              <input
-                type="date"
-                required
-                value={taskForm.deadline}
-                onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })}
-                className="hub-input font-mono text-xs"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setTaskModalOpen(false)} className="hub-btn-secondary">
-              Annuler
-            </button>
-            <button type="submit" className="hub-btn-primary">
-              {editingTask ? 'Enregistrer' : 'Ajouter'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Project Modal */}
-      <Modal
-        open={projectModalOpen}
-        onClose={() => setProjectModalOpen(false)}
-        title={editingProject ? 'Modifier le projet' : 'Nouveau projet'}
-      >
-        <form onSubmit={handleSaveProject} className="space-y-4">
-          <div>
-            <label className="hub-label">Nom du projet *</label>
-            <input
-              required
-              value={projectForm.title}
-              onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
-              placeholder="Ex : Banc didactique solaire"
-              className="hub-input"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="hub-label">Responsable</label>
-              <input
-                value={projectForm.lead}
-                onChange={(e) => setProjectForm({ ...projectForm, lead: e.target.value })}
-                className="hub-input"
-              />
-            </div>
-            <div>
-              <label className="hub-label">Échéance</label>
-              <input
-                type="date"
-                required
-                value={projectForm.deadline}
-                onChange={(e) => setProjectForm({ ...projectForm, deadline: e.target.value })}
-                className="hub-input font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="hub-label">Statut</label>
-              <select
-                value={projectForm.status}
-                onChange={(e) =>
-                  setProjectForm({
-                    ...projectForm,
-                    status: e.target.value as CgeProject['status'],
-                  })
-                }
-                className="hub-select"
-              >
-                <option value="actif">Actif</option>
-                <option value="pause">En pause</option>
-                <option value="termine">Terminé</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="hub-label">Avancement : {projectForm.progress}%</label>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={projectForm.progress}
-              onChange={(e) =>
-                setProjectForm({ ...projectForm, progress: Number(e.target.value) })
-              }
-              className="h-2 w-full cursor-pointer accent-brand-blue"
-            />
-          </div>
-          <div>
-            <label className="hub-label">Description</label>
-            <textarea
-              rows={3}
-              value={projectForm.description}
-              onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
-              className="hub-input resize-none"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setProjectModalOpen(false)}
-              className="hub-btn-secondary"
-            >
-              Annuler
-            </button>
-            <button type="submit" className="hub-btn-primary">
-              {editingProject ? 'Enregistrer' : 'Créer'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Meeting Modal */}
-      <Modal
-        open={meetingModalOpen}
-        onClose={() => setMeetingModalOpen(false)}
-        title={editingMeeting ? 'Modifier la réunion' : 'Nouvelle réunion / Compte-rendu'}
-      >
-        <form onSubmit={handleSaveMeeting} className="space-y-4">
-          <div>
-            <label className="hub-label">Objet de la réunion *</label>
-            <input
-              required
-              value={meetingForm.title}
-              onChange={(e) => setMeetingForm({ ...meetingForm, title: e.target.value })}
-              placeholder="Ex : Point hebdomadaire d'équipe"
-              className="hub-input"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="hub-label">Date &amp; heure *</label>
-              <input
-                type="datetime-local"
-                required
-                value={meetingForm.date}
-                onChange={(e) => setMeetingForm({ ...meetingForm, date: e.target.value })}
-                className="hub-input font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="hub-label">Lieu</label>
-              <input
-                value={meetingForm.location}
-                onChange={(e) => setMeetingForm({ ...meetingForm, location: e.target.value })}
-                className="hub-input"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="hub-label">Ordre du jour</label>
-            <textarea
-              rows={3}
-              value={meetingForm.agenda}
-              onChange={(e) => setMeetingForm({ ...meetingForm, agenda: e.target.value })}
-              placeholder="Points à aborder…"
-              className="hub-input resize-none"
-            />
-          </div>
-          <div>
-            <label className="hub-label">Compte-rendu / Décisions</label>
-            <textarea
-              rows={3}
-              value={meetingForm.summary}
-              onChange={(e) => setMeetingForm({ ...meetingForm, summary: e.target.value })}
-              placeholder="Résumé des décisions et prochaines étapes…"
-              className="hub-input resize-none"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setMeetingModalOpen(false)}
-              className="hub-btn-secondary"
-            >
-              Annuler
-            </button>
-            <button type="submit" className="hub-btn-primary">
-              Enregistrer
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 };

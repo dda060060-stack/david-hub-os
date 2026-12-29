@@ -192,7 +192,7 @@ export function createSeedData(): HubData {
         projectId: 'prj_2',
         status: 'terminee',
         priority: 'moyenne',
-        assignee: 'Secrétaire Général',
+        assignee: 'Équipe coordination',
         deadline: getDateKeyOffset(-1),
       },
       {

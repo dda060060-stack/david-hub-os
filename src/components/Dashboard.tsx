@@ -56,7 +56,7 @@ const QUICK_ACCESS_CARDS: {
     id: 'cge',
     title: 'Projet Génie Électrique',
     subtitle: 'Projets',
-    description: 'Projets en cours, tâches Kanban, réunions et comptes-rendus collaboratifs.',
+    description: 'Projets en cours, réalisations techniques et collaboration ouverte.',
     Icon: Cpu,
   },
 ];

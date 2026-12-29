@@ -56,6 +56,13 @@ export interface CgeProject {
   progress: number; // 0-100
   description: string;
   status: 'actif' | 'pause' | 'termine';
+  // Optional rich showcase fields (backward-compatible with existing data)
+  imageUrl?: string;
+  domain?: string;
+  summary?: string;
+  skillsNeeded?: string[];
+  team?: string;
+  demoUrl?: string;
 }
 
 export interface CgeTask {
