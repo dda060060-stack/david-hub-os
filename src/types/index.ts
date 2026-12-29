@@ -1,4 +1,11 @@
-export type TabId = 'dashboard' | 'academic' | 'announcements' | 'notebook' | 'cge' | 'focus';
+export type TabId =
+  | 'dashboard'
+  | 'academic'
+  | 'resources'
+  | 'announcements'
+  | 'notebook'
+  | 'cge'
+  | 'focus';
 
 export type DayOfWeek = 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi';
 
@@ -115,6 +122,24 @@ export interface Announcement {
   linkUrl?: string;
   pinned?: boolean;
   authorName: string;
+  createdAt?: string | { toDate: () => Date };
+  updatedAt?: string | { toDate: () => Date };
+}
+
+export type ResourceCategory =
+  | 'Cours PDF'
+  | 'Projet électronique'
+  | 'Vidéo / Tuto'
+  | 'Image / Schéma';
+
+export interface ResourceItem {
+  id: string;
+  title: string;
+  description: string;
+  category: ResourceCategory;
+  fileUrl: string;
+  thumbnailUrl?: string;
+  tags?: string[];
   createdAt?: string | { toDate: () => Date };
   updatedAt?: string | { toDate: () => Date };
 }

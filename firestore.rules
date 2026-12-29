@@ -37,6 +37,18 @@ rules_version = '2';
 //   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
 //   - updatedAt: timestamp | string (optional, ISO 8601 if string)
 //
+// Collection: resources
+// Document ID: {resourceId}
+// Fields:
+//   - title: string (required, 1..160 chars) - resource title
+//   - description: string (required, 1..2000 chars) - resource description
+//   - category: string (required, one of ["Cours PDF", "Projet électronique", "Vidéo / Tuto", "Image / Schéma"])
+//   - fileUrl: string (required, starts with "https://", max 1000 chars)
+//   - thumbnailUrl: string (optional, "" or starts with "https://", max 1000 chars)
+//   - tags: list (optional, max 10 items)
+//   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
+//   - updatedAt: timestamp | string (optional, ISO 8601 if string)
+//
 // All other collections and subcollections are denied by default.
 // ===============================================================
 
@@ -178,6 +190,42 @@ service cloud.firestore {
         (!('updatedAt' in doc) || isValidDateValue(doc.updatedAt));
     }
 
+    function isValidResource(doc) {
+      return hasRequiredFields(['title', 'description', 'category', 'fileUrl', 'createdAt']) &&
+        hasOnlyAllowedFields([
+          'title',
+          'description',
+          'category',
+          'fileUrl',
+          'thumbnailUrl',
+          'tags',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        doc.title is string &&
+        doc.title.size() >= 1 &&
+        doc.title.size() <= 160 &&
+        doc.description is string &&
+        doc.description.size() >= 1 &&
+        doc.description.size() <= 2000 &&
+        doc.category is string &&
+        doc.category in ['Cours PDF', 'Projet électronique', 'Vidéo / Tuto', 'Image / Schéma'] &&
+        doc.fileUrl is string &&
+        doc.fileUrl.size() <= 1000 &&
+        doc.fileUrl.matches('^https://.+') &&
+        (!('thumbnailUrl' in doc) || (
+          doc.thumbnailUrl is string &&
+          doc.thumbnailUrl.size() <= 1000 &&
+          (doc.thumbnailUrl == '' || doc.thumbnailUrl.matches('^https://.+'))
+        )) &&
+        (!('tags' in doc) || (
+          doc.tags is list &&
+          doc.tags.size() <= 10
+        )) &&
+        isValidDateValue(doc.createdAt) &&
+        (!('updatedAt' in doc) || isValidDateValue(doc.updatedAt));
+    }
+
     // ===============================================================
     // Rules
     // ===============================================================
@@ -215,6 +263,17 @@ service cloud.firestore {
         && isValidAnnouncement(request.resource.data);
       allow update: if isAnnouncementAdmin()
         && isValidAnnouncement(request.resource.data)
+        && areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAnnouncementAdmin();
+    }
+
+    // Public resources collection: readable by all visitors, writable only by owner admin
+    match /resources/{resourceId} {
+      allow read: if true;
+      allow create: if isAnnouncementAdmin()
+        && isValidResource(request.resource.data);
+      allow update: if isAnnouncementAdmin()
+        && isValidResource(request.resource.data)
         && areImmutableFieldsUnchanged(['createdAt']);
       allow delete: if isAnnouncementAdmin();
     }

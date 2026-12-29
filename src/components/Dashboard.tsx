@@ -19,6 +19,7 @@ import {
 } from '../utils/date';
 import { SpotlightCard } from './SpotlightCard';
 import { RevealOnScroll } from './RevealOnScroll';
+import { OFFICIAL_SOCIALS } from '../config/socials';
 
 interface DashboardProps {
   onNavigate: (tab: TabId) => void;
@@ -128,12 +129,29 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('notebook')}
+              onClick={() => onNavigate('resources')}
               className="hub-btn-secondary"
             >
-              Mon lien
+              Ressources
             </button>
           </div>
+        </div>
+
+        {/* Official Social Links (real monochrome SVG marks) */}
+        <div className="hero-stagger-3 flex flex-wrap items-center gap-2">
+          {OFFICIAL_SOCIALS.map(({ id, label, url, Icon }) => (
+            <a
+              key={id}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pill-koda inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg-strong"
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{label}</span>
+              <ArrowUpRight className="h-3 w-3 opacity-60" />
+            </a>
+          ))}
         </div>
 
         {/* Official Hub TechGenie 16:9 Cover Visual */}

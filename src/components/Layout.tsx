@@ -19,6 +19,7 @@ import { AuthModal } from './AuthModal';
 import { Modal } from './Modal';
 import { CommandPalette } from './CommandPalette';
 import { FooterCircuit } from './FooterCircuit';
+import { OFFICIAL_SOCIALS } from '../config/socials';
 
 const PcbBackground3D = lazy(() =>
   import('./PcbBackground3D').then((m) => ({ default: m.PcbBackground3D }))
@@ -33,6 +34,7 @@ interface LayoutProps {
 const NAV_ITEMS: { id: TabId; label: string }[] = [
   { id: 'dashboard', label: 'Accueil' },
   { id: 'academic', label: 'Académique' },
+  { id: 'resources', label: 'Ressources' },
   { id: 'announcements', label: 'Annonces' },
   { id: 'notebook', label: 'Mon lien' },
   { id: 'cge', label: 'CGE' },
@@ -155,10 +157,10 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-keyshortcuts="Meta+K Control+K"
-              className="hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-fg/[0.03] px-3 text-sm text-fg-muted transition-colors duration-200 hover:border-line-strong hover:text-fg-strong md:inline-flex"
+              className="hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-fg/[0.03] px-2.5 text-xs text-fg-muted transition-colors duration-200 hover:border-line-strong hover:text-fg-strong md:inline-flex"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
-              <span>Rechercher</span>
+              <span className="hidden xl:inline">Rechercher</span>
               <kbd className="whitespace-nowrap rounded-full border border-line px-1.5 py-0.5 font-mono text-[10px] leading-none text-fg-subtle">
                 Ctrl K
               </kbd>
@@ -177,7 +179,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
-                  className={`whitespace-nowrap rounded-full px-3.5 py-2 text-sm transition-colors duration-200 ${
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] transition-colors duration-200 ${
                     active
                       ? 'bg-fg/10 font-medium text-fg-strong'
                       : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg-strong'
@@ -425,36 +427,31 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
           </div>
 
           <div className="md:col-span-3">
-            <h2 className="mb-3 font-mono text-xs text-fg-subtle">Outils</h2>
-            <ul className="space-y-1.5 text-sm">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(true)}
-                  className="text-fg-muted transition-colors hover:text-fg-strong"
-                >
-                  Recherche rapide (Ctrl K)
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="text-fg-muted transition-colors hover:text-fg-strong"
-                >
-                  Mode {theme === 'dark' ? 'Clair' : 'Sombre'}
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="text-fg-muted transition-colors hover:text-fg-strong"
-                >
-                  Mon compte
-                </button>
-              </li>
+            <h2 className="mb-3 font-mono text-xs text-fg-subtle">Réseaux Sociaux</h2>
+            <ul className="space-y-2 text-sm">
+              {OFFICIAL_SOCIALS.map(({ id, label, url, Icon }) => (
+                <li key={id}>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-fg-muted transition-colors hover:text-fg-strong"
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{label}</span>
+                  </a>
+                </li>
+              ))}
             </ul>
+            <div className="mt-5 border-t border-line pt-4">
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="text-xs text-fg-muted transition-colors hover:text-fg-strong"
+              >
+                Mon compte
+              </button>
+            </div>
           </div>
         </div>
 

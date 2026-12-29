@@ -4,6 +4,7 @@ import {
   BookOpenCheck,
   CalendarClock,
   Cpu,
+  FolderOpen,
   GraduationCap,
   LayoutDashboard,
   Megaphone,
@@ -16,6 +17,7 @@ import {
 import { TabId } from '../types';
 import { useHub } from '../context/HubContext';
 import { useTheme } from '../context/ThemeContext';
+import { OFFICIAL_SOCIALS } from '../config/socials';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -64,6 +66,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
     const nav: PaletteItem[] = [
       { id: 'nav-dash', group: 'Navigation', title: 'Tableau de bord', subtitle: 'Vue synthétique du jour', icon: LayoutDashboard, action: go('dashboard') },
       { id: 'nav-acad', group: 'Navigation', title: 'Académique', subtitle: 'Emploi du temps & Évaluations', icon: CalendarClock, action: go('academic') },
+      { id: 'nav-res', group: 'Navigation', title: 'Ressources', subtitle: 'PDF, projets, vidéos & schémas', icon: FolderOpen, action: go('resources') },
       { id: 'nav-ann', group: 'Navigation', title: 'Annonces', subtitle: 'Actualités en temps réel', icon: Megaphone, action: go('announcements') },
       { id: 'nav-nb', group: 'Navigation', title: 'Mon lien', subtitle: 'Espace lien personnel', icon: BookOpenCheck, action: go('notebook') },
       { id: 'nav-cge', group: 'Navigation', title: 'CGE – U-AUBEN', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
@@ -126,7 +129,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       action: go('cge'),
     }));
 
-    return [...nav, ...personalLinkItems, ...evals, ...courses, ...tasks];
+    const socialItems: PaletteItem[] = OFFICIAL_SOCIALS.map((s) => ({
+      id: `soc-${s.id}`,
+      group: 'Réseaux',
+      title: s.label,
+      subtitle: s.handle,
+      icon: s.Icon,
+      external: true,
+      action: () => {
+        window.open(s.url, '_blank', 'noopener,noreferrer');
+        onClose();
+      },
+    }));
+
+    return [...nav, ...socialItems, ...personalLinkItems, ...evals, ...courses, ...tasks];
   }, [data, onNavigate, onClose, theme, toggleTheme]);
 
   const filtered = useMemo(() => {
