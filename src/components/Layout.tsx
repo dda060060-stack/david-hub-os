@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
+  Box,
   Cloud,
   Download,
   Grid,
@@ -17,8 +18,11 @@ import { useTheme } from '../context/ThemeContext';
 import { AuthModal } from './AuthModal';
 import { Modal } from './Modal';
 import { CommandPalette } from './CommandPalette';
-import { CircuitBackground } from './CircuitBackground';
 import { FooterCircuit } from './FooterCircuit';
+
+const PcbBackground3D = lazy(() =>
+  import('./PcbBackground3D').then((m) => ({ default: m.PcbBackground3D }))
+);
 
 interface LayoutProps {
   activeTab: TabId;
@@ -94,14 +98,20 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         : 'Synchronisé'
     : 'Mon compte';
 
+  const show3dPcb = gridEnabled && theme === 'dark';
+
   return (
     <div
       className={`relative flex min-h-screen flex-col bg-ink text-fg ${
-        gridEnabled ? 'backdrop-grid' : ''
+        !show3dPcb ? 'backdrop-grid' : ''
       }`}
     >
-      {/* Animated PCB Circuit Background Canvas (kodafrance.com style) */}
-      <CircuitBackground active={gridEnabled} />
+      {/* Lazy-loaded Three.js 3D PCB Motherboard (dark mode) / 2D Blueprint Grid fallback */}
+      {show3dPcb && (
+        <Suspense fallback={null}>
+          <PcbBackground3D active={show3dPcb} />
+        </Suspense>
+      )}
 
       {/* EXACT kodafrance.com Fixed 73px Header */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-ink/75 backdrop-blur-md select-none">
@@ -218,10 +228,10 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                   : 'text-fg-muted hover:bg-fg/[0.06] hover:text-fg-strong'
               }`}
               aria-pressed={gridEnabled}
-              aria-label="Activer ou masquer la grille de fond"
-              title="Grille blueprint 48px"
+              aria-label={gridEnabled ? 'Passer en grille 2D' : 'Activer le fond 3D PCB'}
+              title={gridEnabled ? 'Fond 3D PCB (cliquer pour grille 2D)' : 'Grille blueprint 2D (cliquer pour PCB 3D)'}
             >
-              <Grid className="h-4 w-4" />
+              {show3dPcb ? <Box className="h-4 w-4" /> : <Grid className="h-4 w-4" />}
             </button>
 
             <button
@@ -309,12 +319,12 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
       </header>
 
       {/* Main Content */}
-      <main id="contenu" className="relative z-[1] flex-1 pt-[calc(var(--header-h)+2rem)]">
+      <main id="contenu" className="relative z-10 flex-1 pt-[calc(var(--header-h)+2rem)]">
         <div className="shell pb-16">{children}</div>
       </main>
 
       {/* Koda-inspired Technical Footer */}
-      <footer className="relative z-[1] mt-16 border-t border-line bg-ink/80 backdrop-blur-md">
+      <footer className="relative z-10 mt-16 border-t border-line bg-ink/80 backdrop-blur-md">
         <div className="shell grid gap-10 py-14 md:grid-cols-12">
           <div className="space-y-4 md:col-span-5">
             <div className="flex items-center gap-3">
