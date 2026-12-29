@@ -41,6 +41,26 @@ export function toDirectImageUrl(raw: string): string {
   return id ? `https://drive.google.com/uc?export=view&id=${id}` : raw.trim();
 }
 
+export const MAX_PROJECT_IMAGE_WIDTH = 1200;
+export const MAX_PROJECT_DATA_URL_LENGTH = 300000;
+
+export function getGoogleDrivePreviewUrl(raw: string): string | null {
+  const id = getGoogleDriveId(raw);
+  return id ? `https://drive.google.com/file/d/${id}/preview` : null;
+}
+
+export function isGoogleDriveFolderUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return (
+      parsed.hostname.includes('drive.google.com') &&
+      parsed.pathname.includes('/drive/folders/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function estimateDataUrlBytes(dataUrl: string): number {
   const commaIdx = dataUrl.indexOf(',');
   if (commaIdx === -1) return 0;
@@ -48,8 +68,15 @@ export function estimateDataUrlBytes(dataUrl: string): number {
   return Math.round((b64.length * 3) / 4);
 }
 
-/** Compress an uploaded image client-side via <canvas> to max 800px WebP (fallback JPEG). */
-export async function compressImageToDataUrl(file: File): Promise<string> {
+/** Compress an uploaded image client-side via <canvas> to WebP (fallback JPEG). */
+export async function compressImageToDataUrl(
+  file: File,
+  options?: { maxWidth?: number; targetBytes?: number; maxDataUrlLength?: number }
+): Promise<string> {
+  const maxWidth = options?.maxWidth ?? MAX_THUMB_WIDTH;
+  const targetBytes = options?.targetBytes ?? 180 * 1024;
+  const maxDataUrlLength = options?.maxDataUrlLength ?? MAX_THUMB_DATA_URL_LENGTH;
+
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -59,25 +86,42 @@ export async function compressImageToDataUrl(file: File): Promise<string> {
       el.src = objectUrl;
     });
 
-    const scale = img.naturalWidth > MAX_THUMB_WIDTH ? MAX_THUMB_WIDTH / img.naturalWidth : 1;
-    const width = Math.max(1, Math.round(img.naturalWidth * scale));
-    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    let width = Math.max(1, Math.round(img.naturalWidth * scale));
+    let height = Math.max(1, Math.round(img.naturalHeight * scale));
 
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas non disponible.');
-    ctx.drawImage(img, 0, 0, width, height);
 
-    let dataUrl = canvas.toDataURL('image/webp', 0.78);
-    if (!dataUrl.startsWith('data:image/webp')) {
-      dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+    const renderAt = (w: number, h: number, quality: number) => {
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+      let url = canvas.toDataURL('image/webp', quality);
+      if (!url.startsWith('data:image/webp')) {
+        url = canvas.toDataURL('image/jpeg', quality);
+      }
+      return url;
+    };
+
+    let dataUrl = renderAt(width, height, 0.8);
+
+    if (estimateDataUrlBytes(dataUrl) > targetBytes || dataUrl.length > maxDataUrlLength) {
+      dataUrl = renderAt(width, height, 0.65);
     }
 
-    if (estimateDataUrlBytes(dataUrl) > 180 * 1024) {
-      const mime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
-      dataUrl = canvas.toDataURL(mime, 0.62);
+    if (dataUrl.length > maxDataUrlLength) {
+      const downscale = 0.75;
+      width = Math.max(1, Math.round(width * downscale));
+      height = Math.max(1, Math.round(height * downscale));
+      dataUrl = renderAt(width, height, 0.6);
+    }
+
+    if (dataUrl.length > maxDataUrlLength) {
+      width = Math.max(1, Math.round(width * 0.75));
+      height = Math.max(1, Math.round(height * 0.75));
+      dataUrl = renderAt(width, height, 0.55);
     }
 
     return dataUrl;

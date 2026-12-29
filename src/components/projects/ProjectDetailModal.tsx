@@ -1,21 +1,40 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  FolderOpen,
+  PlayCircle,
   Users,
   X,
 } from 'lucide-react';
-import { CgeProject } from '../../types';
+import { CgeProject, ProjectResource, ProjectResourceType } from '../../types';
 import { PROJECT_CONTACT, buildWhatsAppUrl } from '../../config/contact';
-import { isSafeHttpsUrl } from '../../utils/imageUpload';
+import { getGoogleDrivePreviewUrl, isSafeHttpsUrl } from '../../utils/imageUpload';
 
 interface ProjectDetailModalProps {
   projects: CgeProject[];
   activeIndex: number | null;
   onSelectIndex: (nextIndex: number) => void;
   onClose: () => void;
+}
+
+function getResourceMeta(type: ProjectResourceType) {
+  switch (type) {
+    case 'pdf':
+      return { Icon: FileText, openLabel: 'Ouvrir', badge: 'PDF' };
+    case 'folder':
+      return { Icon: FolderOpen, openLabel: 'Ouvrir le dossier', badge: 'Dossier Drive' };
+    case 'video':
+      return { Icon: PlayCircle, openLabel: 'Ouvrir', badge: 'Vidéo' };
+    default:
+      return { Icon: ExternalLink, openLabel: 'Ouvrir', badge: 'Lien' };
+  }
 }
 
 export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
@@ -25,12 +44,14 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   onClose,
 }) => {
   const [imgError, setImgError] = useState(false);
+  const [previewResourceId, setPreviewResourceId] = useState<string | null>(null);
   const isOpen = activeIndex !== null && activeIndex >= 0 && activeIndex < projects.length;
   const project = isOpen ? projects[activeIndex] : null;
   const total = projects.length;
 
   useEffect(() => {
     setImgError(false);
+    setPreviewResourceId(null);
   }, [project?.id]);
 
   useEffect(() => {
@@ -52,6 +73,26 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
     };
   }, [isOpen, activeIndex, total, onSelectIndex, onClose]);
 
+  const effectiveResources = useMemo<ProjectResource[]>(() => {
+    if (!project) return [];
+    const list = (project.resources ?? []).filter(
+      (r) => r.label.trim() && isSafeHttpsUrl(r.url)
+    );
+    if (list.length > 0) return list;
+    // Backward compatibility with legacy single `demoUrl`
+    if (project.demoUrl && isSafeHttpsUrl(project.demoUrl)) {
+      return [
+        {
+          id: 'legacy-demo',
+          label: 'Démonstration / documentation',
+          url: project.demoUrl,
+          type: 'link',
+        },
+      ];
+    }
+    return [];
+  }, [project]);
+
   if (!isOpen || !project || activeIndex === null || typeof document === 'undefined') {
     return null;
   }
@@ -67,7 +108,6 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   const hasGoogleForm = Boolean(
     PROJECT_CONTACT.googleFormUrl && isSafeHttpsUrl(PROJECT_CONTACT.googleFormUrl)
   );
-  const hasDemoUrl = Boolean(project.demoUrl && isSafeHttpsUrl(project.demoUrl));
 
   return createPortal(
     <div
@@ -181,6 +221,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               <span className={isCompleted ? 'hub-chip' : 'hub-chip-blue'}>
                 {isCompleted ? 'Réalisé' : project.status === 'pause' ? 'En pause' : 'En cours'}
               </span>
+              {project.isSample && <span className="hub-chip">Exemple</span>}
               {project.domain && <span className="hub-chip">{project.domain}</span>}
             </div>
 
@@ -235,17 +276,91 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               </div>
             )}
 
-            {/* External demo / repository link */}
-            {hasDemoUrl && (
-              <a
-                href={project.demoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-brand-blue transition-opacity hover:opacity-80"
-              >
-                Voir la démonstration / documentation
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
+            {/* Multiple Resources & Drive Previews */}
+            {effectiveResources.length > 0 && (
+              <div className="space-y-2.5 pt-1">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
+                  Ressources &amp; documents
+                </p>
+                <div className="space-y-2">
+                  {effectiveResources.map((res) => {
+                    const { Icon, openLabel, badge } = getResourceMeta(res.type);
+                    const previewUrl =
+                      res.type === 'pdf' || res.type === 'video'
+                        ? getGoogleDrivePreviewUrl(res.url)
+                        : null;
+                    const isPreviewing = previewResourceId === res.id && Boolean(previewUrl);
+
+                    return (
+                      <div
+                        key={res.id}
+                        className="overflow-hidden rounded-xl border border-line bg-surface-deep/60"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-fg-strong">
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-fg-strong sm:text-sm">
+                                {res.label}
+                              </p>
+                              <p className="font-mono text-[10px] uppercase tracking-wider text-fg-subtle">
+                                {badge}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {previewUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewResourceId(isPreviewing ? null : res.id)
+                                }
+                                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg-strong"
+                              >
+                                {isPreviewing ? (
+                                  <>
+                                    <EyeOff className="h-3 w-3" />
+                                    Refermer l’aperçu
+                                  </>
+                                ) : (
+                                  <>
+                                    <Eye className="h-3 w-3" />
+                                    Aperçu
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            <a
+                              href={res.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-brand-blue transition-colors hover:border-brand-blue/40"
+                            >
+                              {openLabel}
+                              <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          </div>
+                        </div>
+
+                        {isPreviewing && previewUrl && (
+                          <div className="border-t border-line bg-black">
+                            <iframe
+                              src={previewUrl}
+                              title={`Aperçu — ${res.label}`}
+                              loading="lazy"
+                              className="h-[320px] w-full border-0 sm:h-[360px]"
+                              allow="autoplay"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
         </div>

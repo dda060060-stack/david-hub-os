@@ -129,35 +129,7 @@ export function createSeedData(): HubData {
         notes: '25 mots clés du domaine électrique et électronique.',
       },
     ],
-    cgeProjects: [
-      {
-        id: 'prj_1',
-        title: 'Banc didactique solaire',
-        lead: 'David & Équipe Énergie',
-        deadline: getDateKeyOffset(21),
-        progress: 65,
-        description: 'Maquette fonctionnelle de démonstration PV + régulateur MPPT + mesure courant/tension.',
-        status: 'actif',
-      },
-      {
-        id: 'prj_2',
-        title: 'Atelier Initiation Automatisme (L1/L2)',
-        lead: 'Bureau Technique',
-        deadline: getDateKeyOffset(14),
-        progress: 40,
-        description: 'Session pratique sur simulateur de feux tricolores et commande de moteur.',
-        status: 'actif',
-      },
-      {
-        id: 'prj_3',
-        title: 'Journée Portes Ouvertes Génie Électrique',
-        lead: 'Pôle Communication',
-        deadline: getDateKeyOffset(45),
-        progress: 25,
-        description: 'Exposition des projets étudiants, stands robotique/énergie et conférences.',
-        status: 'actif',
-      },
-    ],
+    cgeProjects: [],
     cgeTasks: [
       {
         id: 'tsk_1',

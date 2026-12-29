@@ -48,6 +48,15 @@ export interface Evaluation {
 
 export type CgeTaskStatus = 'a_faire' | 'en_cours' | 'terminee';
 
+export type ProjectResourceType = 'pdf' | 'folder' | 'video' | 'link';
+
+export interface ProjectResource {
+  id: string;
+  label: string;
+  url: string;
+  type: ProjectResourceType;
+}
+
 export interface CgeProject {
   id: string;
   title: string;
@@ -63,6 +72,10 @@ export interface CgeProject {
   skillsNeeded?: string[];
   team?: string;
   demoUrl?: string;
+  resources?: ProjectResource[];
+  isSample?: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface CgeTask {

@@ -50,6 +50,26 @@ rules_version = '2';
 //   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
 //   - updatedAt: timestamp | string (optional, ISO 8601 if string)
 //
+// Collection: projects
+// Document ID: {projectId}
+// Fields:
+//   - title: string (required, 1..160 chars) - project title
+//   - description: string (required, 1..4000 chars) - project description
+//   - lead: string (optional, 0..120 chars) - project lead
+//   - deadline: string (optional, 0..32 chars) - target deadline
+//   - progress: number (required, 0..100) - completion percentage
+//   - status: string (required, one of ["actif", "pause", "termine"]) - project status
+//   - imageUrl: string (optional, "", "https://..." <= 1000 chars, or base64 image data URL <= 300000 chars)
+//   - domain: string (optional, 0..80 chars) - project domain
+//   - summary: string (optional, 0..300 chars) - short summary
+//   - skillsNeeded: list (optional, max 15 items) - required skills
+//   - team: string (optional, 0..160 chars) - team members
+//   - demoUrl: string (optional, "" or starts with "https://", max 1000 chars)
+//   - resources: list (optional, max 15 items) - linked resources
+//   - isSample: bool (optional) - whether sample/demo entry
+//   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
+//   - updatedAt: timestamp | string (optional, ISO 8601 if string)
+//
 // Collection: meetings (Sync-Rencontre)
 // Document ID: {code} (uppercase alphanumeric + hyphens, 3..16 chars)
 // Fields:
@@ -266,6 +286,67 @@ service cloud.firestore {
         (!('updatedAt' in doc) || isValidDateValue(doc.updatedAt));
     }
 
+    function isValidProject(doc) {
+      return hasRequiredFields(['title', 'description', 'status', 'progress', 'createdAt']) &&
+        hasOnlyAllowedFields([
+          'title',
+          'description',
+          'lead',
+          'deadline',
+          'progress',
+          'status',
+          'imageUrl',
+          'domain',
+          'summary',
+          'skillsNeeded',
+          'team',
+          'demoUrl',
+          'resources',
+          'isSample',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        doc.title is string &&
+        doc.title.size() >= 1 &&
+        doc.title.size() <= 160 &&
+        doc.description is string &&
+        doc.description.size() >= 1 &&
+        doc.description.size() <= 4000 &&
+        (!('lead' in doc) || (doc.lead is string && doc.lead.size() <= 120)) &&
+        (!('deadline' in doc) || (doc.deadline is string && doc.deadline.size() <= 32)) &&
+        doc.status is string &&
+        doc.status in ['actif', 'pause', 'termine'] &&
+        doc.progress is number &&
+        doc.progress >= 0 &&
+        doc.progress <= 100 &&
+        (!('imageUrl' in doc) || (
+          doc.imageUrl is string && (
+            doc.imageUrl == '' ||
+            (doc.imageUrl.size() <= 1000 && doc.imageUrl.matches('^https://.+')) ||
+            (doc.imageUrl.size() <= 300000 && doc.imageUrl.matches('^data:image/(webp|jpeg|png);base64,.+'))
+          )
+        )) &&
+        (!('domain' in doc) || (doc.domain is string && doc.domain.size() <= 80)) &&
+        (!('summary' in doc) || (doc.summary is string && doc.summary.size() <= 300)) &&
+        (!('team' in doc) || (doc.team is string && doc.team.size() <= 160)) &&
+        (!('demoUrl' in doc) || (
+          doc.demoUrl is string &&
+          doc.demoUrl.size() <= 1000 &&
+          (doc.demoUrl == '' || doc.demoUrl.matches('^https://.+'))
+        )) &&
+        (!('skillsNeeded' in doc) || (
+          doc.skillsNeeded is list &&
+          doc.skillsNeeded.size() <= 15
+        )) &&
+        (!('resources' in doc) || (
+          doc.resources is list &&
+          doc.resources.size() <= 15
+        )) &&
+        (!('isSample' in doc) || doc.isSample is bool) &&
+        isValidDateValue(doc.createdAt) &&
+        (!('updatedAt' in doc) || isValidDateValue(doc.updatedAt));
+    }
+
     function isValidMeeting(doc) {
       return hasRequiredFields([
           'code',
@@ -402,6 +483,17 @@ service cloud.firestore {
         && isValidResource(request.resource.data)
         && areImmutableFieldsUnchanged(['createdAt']);
       allow delete: if isAnnouncementAdmin();
+    }
+
+    // Public projects collection: readable by all visitors, writable only by owner admin
+    match /projects/{projectId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && isValidProject(request.resource.data);
+      allow update: if isAdmin()
+        && isValidProject(request.resource.data)
+        && (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
+      allow delete: if isAdmin();
     }
 
     // Sync-Rencontre meetings collection: public read, authenticated create, creator/admin update & delete

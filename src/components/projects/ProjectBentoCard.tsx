@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Cpu,
   Edit3,
+  FileText,
   Maximize2,
   Sun,
   Trash2,
@@ -93,6 +94,9 @@ export const ProjectBentoCard: React.FC<ProjectBentoCardProps> = ({
   const hasValidImage = Boolean(project.imageUrl && project.imageUrl.trim() && !imgError);
   const isCompleted = project.status === 'termine';
   const excerpt = project.summary?.trim() || project.description;
+  const resourcesCount =
+    (project.resources?.length ?? 0) +
+    (!project.resources?.length && project.demoUrl ? 1 : 0);
 
   return (
     <article
@@ -217,9 +221,20 @@ export const ProjectBentoCard: React.FC<ProjectBentoCardProps> = ({
           >
             {isCompleted ? 'Réalisé' : project.status === 'pause' ? 'En pause' : 'En cours'}
           </span>
+          {project.isSample && (
+            <span className="inline-flex items-center rounded-full border border-white/25 bg-black/55 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white/90 backdrop-blur-sm">
+              Exemple
+            </span>
+          )}
           {project.domain && (
             <span className="font-mono text-[10px] uppercase tracking-wider text-white/75">
               {project.domain}
+            </span>
+          )}
+          {resourcesCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/45 px-2 py-0.5 font-mono text-[10px] text-white/85 backdrop-blur-sm">
+              <FileText className="h-2.5 w-2.5" />
+              {resourcesCount} {resourcesCount > 1 ? 'docs' : 'doc'}
             </span>
           )}
         </div>
