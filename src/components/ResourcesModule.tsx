@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -12,15 +12,16 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowDownToLine,
+  Cpu,
   Edit3,
   FileText,
-  FolderOpen,
   Image as ImageIcon,
   Play,
   Plus,
   Search,
   Trash2,
-  Video,
+  Upload,
+  X,
 } from 'lucide-react';
 import { ResourceCategory, ResourceItem } from '../types';
 import { db, isFirebaseConfigured } from '../services/firebase';
@@ -29,6 +30,8 @@ import { Modal } from './Modal';
 import { SpotlightCard } from './SpotlightCard';
 
 const ADMIN_EMAIL = 'dda060060@gmail.com';
+const MAX_THUMB_WIDTH = 800;
+const MAX_THUMB_BYTES = 250 * 1024; // ~250 KB hard limit for Firestore Spark safety
 const CATEGORIES: ResourceCategory[] = [
   'Cours PDF',
   'Projet électronique',
@@ -43,6 +46,16 @@ function isSafeHttpsUrl(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+function isValidDataImageUrl(raw: string): boolean {
+  return /^data:image\/(webp|jpeg|png);base64,.+/.test(raw) && raw.length <= 350000;
+}
+
+function isSafeThumbnailValue(raw: string): boolean {
+  const v = raw.trim();
+  if (!v) return true;
+  return isSafeHttpsUrl(v) || isValidDataImageUrl(v);
 }
 
 /** Extract YouTube video ID from watch, youtu.be, shorts, or embed URLs */
@@ -66,24 +79,78 @@ function getYouTubeId(url: string): string | null {
   return null;
 }
 
-/** Convert standard Google Drive sharing URLs into direct download links when possible */
-function toDirectDownloadUrl(raw: string): string {
+/** Extract Google Drive file ID if present */
+function getGoogleDriveId(raw: string): string | null {
   try {
     const parsed = new URL(raw);
     if (parsed.hostname.includes('drive.google.com')) {
       const fileMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
-      if (fileMatch && fileMatch[1]) {
-        return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
-      }
+      if (fileMatch && fileMatch[1]) return fileMatch[1];
       const idParam = parsed.searchParams.get('id');
-      if (idParam) {
-        return `https://drive.google.com/uc?export=download&id=${idParam}`;
-      }
+      if (idParam) return idParam;
     }
   } catch {
-    // keep raw url
+    return null;
   }
-  return raw;
+  return null;
+}
+
+/** Convert Google Drive sharing links to direct download URL */
+function toDirectDownloadUrl(raw: string): string {
+  const id = getGoogleDriveId(raw);
+  return id ? `https://drive.google.com/uc?export=download&id=${id}` : raw;
+}
+
+/** Convert Google Drive sharing links to direct image view URL */
+function toDirectImageUrl(raw: string): string {
+  const id = getGoogleDriveId(raw);
+  return id ? `https://drive.google.com/uc?export=view&id=${id}` : raw.trim();
+}
+
+function estimateDataUrlBytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) return 0;
+  const b64 = dataUrl.slice(commaIdx + 1);
+  return Math.round((b64.length * 3) / 4);
+}
+
+/** Compress an uploaded image client-side via <canvas> to max 800px WebP (fallback JPEG) */
+async function compressImageToDataUrl(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Impossible de lire ce fichier image.'));
+      el.src = objectUrl;
+    });
+
+    const scale = img.naturalWidth > MAX_THUMB_WIDTH ? MAX_THUMB_WIDTH / img.naturalWidth : 1;
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas non disponible.');
+    ctx.drawImage(img, 0, 0, width, height);
+
+    let dataUrl = canvas.toDataURL('image/webp', 0.78);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+    }
+
+    // If still above ~180 KB, run one tighter pass
+    if (estimateDataUrlBytes(dataUrl) > 180 * 1024) {
+      const mime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+      dataUrl = canvas.toDataURL(mime, 0.62);
+    }
+
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 function getCategoryIcon(cat: ResourceCategory) {
@@ -91,13 +158,55 @@ function getCategoryIcon(cat: ResourceCategory) {
     case 'Cours PDF':
       return FileText;
     case 'Projet électronique':
-      return FolderOpen;
+      return Cpu;
     case 'Vidéo / Tuto':
-      return Video;
+      return Play;
     case 'Image / Schéma':
       return ImageIcon;
   }
 }
+
+interface ResourceThumbnailProps {
+  src: string | null;
+  alt: string;
+  category: ResourceCategory;
+}
+
+/** Safe 16:9 thumbnail with automatic monochrome fallback on load error */
+const ResourceThumbnail: React.FC<ResourceThumbnailProps> = ({ src, alt, category }) => {
+  const [failed, setFailed] = useState(false);
+  const Icon = getCategoryIcon(category);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  const showImage = Boolean(src && !failed);
+
+  return (
+    <div className="relative mb-4 aspect-video w-full overflow-hidden rounded-xl border border-line bg-[#EFEAE0] dark:bg-[#141414]">
+      {showImage ? (
+        <img
+          src={src!}
+          alt={alt}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover transition-transform duration-500 ease-koda-out group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-fg-subtle">
+          <Icon className="h-7 w-7 opacity-70" />
+          <span className="font-mono text-[10px] uppercase tracking-widest opacity-70">
+            {category}
+          </span>
+        </div>
+      )}
+      <span className="hub-chip absolute left-2.5 top-2.5 z-10 bg-ink/85 backdrop-blur-sm">
+        {category}
+      </span>
+    </div>
+  );
+};
 
 export const ResourcesModule: React.FC = () => {
   const { user } = useHub();
@@ -122,8 +231,17 @@ export const ResourcesModule: React.FC = () => {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<ResourceCategory>('Cours PDF');
   const [fileUrl, setFileUrl] = useState('');
-  const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [tagsText, setTagsText] = useState('');
+
+  // Dual-mode thumbnail state
+  const [thumbMode, setThumbMode] = useState<'upload' | 'url'>('upload');
+  const [thumbDataUrl, setThumbDataUrl] = useState('');
+  const [thumbUrlInput, setThumbUrlInput] = useState('');
+  const [thumbInfo, setThumbInfo] = useState<string | null>(null);
+  const [thumbError, setThumbError] = useState<string | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Public real-time Firestore subscription
   useEffect(() => {
@@ -167,15 +285,25 @@ export const ResourcesModule: React.FC = () => {
     });
   }, [items, search, activeCategory]);
 
+  const resetThumbState = () => {
+    setThumbMode('upload');
+    setThumbDataUrl('');
+    setThumbUrlInput('');
+    setThumbInfo(null);
+    setThumbError(null);
+    setCompressing(false);
+    setDragging(false);
+  };
+
   const openNew = () => {
     setEditing(null);
     setTitle('');
     setDescription('');
     setCategory('Cours PDF');
     setFileUrl('');
-    setThumbnailUrl('');
     setTagsText('');
     setFormError(null);
+    resetThumbState();
     setModalOpen(true);
   };
 
@@ -185,10 +313,54 @@ export const ResourcesModule: React.FC = () => {
     setDescription(item.description);
     setCategory(item.category);
     setFileUrl(item.fileUrl);
-    setThumbnailUrl(item.thumbnailUrl ?? '');
     setTagsText((item.tags ?? []).join(', '));
     setFormError(null);
+    setThumbError(null);
+    setThumbInfo(null);
+    const existingThumb = item.thumbnailUrl ?? '';
+    if (existingThumb.startsWith('data:image/')) {
+      setThumbMode('upload');
+      setThumbDataUrl(existingThumb);
+      setThumbUrlInput('');
+      setThumbInfo(`${Math.round(estimateDataUrlBytes(existingThumb) / 1024)} Ko`);
+    } else if (existingThumb) {
+      setThumbMode('url');
+      setThumbDataUrl('');
+      setThumbUrlInput(existingThumb);
+    } else {
+      resetThumbState();
+    }
     setModalOpen(true);
+  };
+
+  const handleImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setThumbError('Format non supporté. Utilisez PNG, JPEG ou WebP.');
+      return;
+    }
+    setCompressing(true);
+    setThumbError(null);
+    setThumbInfo(null);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      const bytes = estimateDataUrlBytes(dataUrl);
+      if (bytes > MAX_THUMB_BYTES || dataUrl.length > 350000) {
+        setThumbDataUrl('');
+        setThumbError(
+          `Image encore trop lourde après compression (${Math.round(bytes / 1024)} Ko). Choisissez une image plus simple (max ~250 Ko).`
+        );
+        return;
+      }
+      setThumbDataUrl(dataUrl);
+      setThumbInfo(`Compressée : ${Math.round(bytes / 1024)} Ko`);
+    } catch (err) {
+      setThumbError(
+        err instanceof Error ? err.message : 'Erreur lors de la compression de l’image.'
+      );
+    } finally {
+      setCompressing(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -202,8 +374,20 @@ export const ResourcesModule: React.FC = () => {
       setFormError('Le lien du fichier doit être une adresse https:// valide.');
       return;
     }
-    if (thumbnailUrl.trim() && !isSafeHttpsUrl(thumbnailUrl)) {
-      setFormError('La miniature optionnelle doit commencer par https://');
+
+    const finalThumbnail =
+      thumbMode === 'upload'
+        ? thumbDataUrl
+        : thumbUrlInput.trim()
+          ? toDirectImageUrl(thumbUrlInput.trim())
+          : '';
+
+    if (finalThumbnail && !isSafeThumbnailValue(finalThumbnail)) {
+      setFormError(
+        thumbMode === 'upload'
+          ? 'Miniature invalide ou trop lourde.'
+          : 'Le lien de miniature doit commencer par https://'
+      );
       return;
     }
 
@@ -221,7 +405,7 @@ export const ResourcesModule: React.FC = () => {
         description: description.trim(),
         category,
         fileUrl: fileUrl.trim(),
-        thumbnailUrl: thumbnailUrl.trim(),
+        thumbnailUrl: finalThumbnail,
         tags,
       };
       if (editing) {
@@ -333,11 +517,12 @@ export const ResourcesModule: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item) => {
-            const Icon = getCategoryIcon(item.category);
             const ytId = item.category === 'Vidéo / Tuto' ? getYouTubeId(item.fileUrl) : null;
-            const autoThumb =
-              item.thumbnailUrl && isSafeHttpsUrl(item.thumbnailUrl)
-                ? item.thumbnailUrl
+            const resolvedThumb =
+              item.thumbnailUrl && isSafeThumbnailValue(item.thumbnailUrl)
+                ? item.thumbnailUrl.startsWith('data:image/')
+                  ? item.thumbnailUrl
+                  : toDirectImageUrl(item.thumbnailUrl)
                 : ytId
                   ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
                   : null;
@@ -350,27 +535,11 @@ export const ResourcesModule: React.FC = () => {
                 className="group flex flex-col justify-between overflow-hidden p-4"
               >
                 <div>
-                  {/* 16:9 Thumbnail / Monochrome Technical Cover */}
-                  <div className="relative mb-4 aspect-video w-full overflow-hidden rounded-xl border border-line bg-surface-deep">
-                    {autoThumb ? (
-                      <img
-                        src={autoThumb}
-                        alt={item.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 ease-koda-out group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-fg-subtle">
-                        <Icon className="h-7 w-7 opacity-60" />
-                        <span className="font-mono text-[10px] uppercase tracking-widest">
-                          {item.category}
-                        </span>
-                      </div>
-                    )}
-                    <span className="hub-chip absolute left-2.5 top-2.5 bg-ink/85 backdrop-blur-sm">
-                      {item.category}
-                    </span>
-                  </div>
+                  <ResourceThumbnail
+                    src={resolvedThumb}
+                    alt={item.title}
+                    category={item.category}
+                  />
 
                   <div className="flex items-start justify-between gap-2">
                     <h2 className="line-clamp-2 text-base font-semibold tracking-tight text-fg-strong">
@@ -484,19 +653,30 @@ export const ResourcesModule: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="hub-label">Catégorie</label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ResourceCategory)}
-              className="hub-select"
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="hub-label">Catégorie</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as ResourceCategory)}
+                className="hub-select"
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="hub-label">Tags (virgules)</label>
+              <input
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                placeholder="Solaire, Arduino, API"
+                className="hub-input text-xs"
+              />
+            </div>
           </div>
 
           <div>
@@ -524,26 +704,122 @@ export const ResourcesModule: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="hub-label">Miniature optionnelle (https://)</label>
-              <input
-                type="url"
-                value={thumbnailUrl}
-                onChange={(e) => setThumbnailUrl(e.target.value)}
-                placeholder="https://..."
-                className="hub-input font-mono text-xs"
-              />
+          {/* Dual-mode Thumbnail Selector (Upload compressed WebP OR Link URL) */}
+          <div className="space-y-3 rounded-xl border border-line bg-surface-deep/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="hub-label mb-0">Miniature (optionnelle)</span>
+              <div className="inline-flex rounded-full border border-line bg-ink-raised p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setThumbMode('upload');
+                    setThumbError(null);
+                  }}
+                  className={`rounded-full px-3 py-1 font-mono text-[10px] font-medium transition-colors ${
+                    thumbMode === 'upload'
+                      ? 'bg-fg-strong text-ink'
+                      : 'text-fg-muted hover:text-fg-strong'
+                  }`}
+                >
+                  Importer une image
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setThumbMode('url');
+                    setThumbError(null);
+                  }}
+                  className={`rounded-full px-3 py-1 font-mono text-[10px] font-medium transition-colors ${
+                    thumbMode === 'url'
+                      ? 'bg-fg-strong text-ink'
+                      : 'text-fg-muted hover:text-fg-strong'
+                  }`}
+                >
+                  Lien URL
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="hub-label">Tags (séparés par des virgules)</label>
-              <input
-                value={tagsText}
-                onChange={(e) => setTagsText(e.target.value)}
-                placeholder="Solaire, Arduino, API"
-                className="hub-input text-xs"
-              />
-            </div>
+
+            {thumbMode === 'upload' ? (
+              <div className="space-y-2.5">
+                {thumbDataUrl ? (
+                  <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-line bg-ink">
+                    <img
+                      src={thumbDataUrl}
+                      alt="Aperçu miniature"
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setThumbDataUrl('');
+                        setThumbInfo(null);
+                        setThumbError(null);
+                      }}
+                      className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-line-strong bg-ink/85 px-2.5 py-1 font-mono text-[10px] text-fg-strong backdrop-blur-sm hover:bg-ink"
+                    >
+                      <X className="h-3 w-3" />
+                      Retirer
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragging(true);
+                    }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragging(false);
+                      void handleImageFile(e.dataTransfer.files?.[0]);
+                    }}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition-colors ${
+                      dragging
+                        ? 'border-fg-strong bg-fg/[0.06]'
+                        : 'border-line-strong bg-ink-raised hover:border-fg/40'
+                    }`}
+                  >
+                    <Upload className="h-5 w-5 text-fg-muted" />
+                    <p className="text-xs text-fg">
+                      {compressing
+                        ? 'Compression en cours…'
+                        : 'Cliquez ou glissez une image (PNG, JPEG, WebP)'}
+                    </p>
+                    <p className="font-mono text-[10px] text-fg-subtle">
+                      Redimensionnée auto en max 800px WebP
+                    </p>
+                  </div>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleImageFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                {thumbInfo && <p className="font-mono text-[10px] text-fg-muted">{thumbInfo}</p>}
+                {thumbError && <p className="text-xs text-fg">{thumbError}</p>}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <input
+                  type="url"
+                  value={thumbUrlInput}
+                  onChange={(e) => setThumbUrlInput(e.target.value)}
+                  placeholder="https://drive.google.com/file/d/..."
+                  className="hub-input font-mono text-xs"
+                />
+                <p className="text-[11px] leading-relaxed text-fg-subtle">
+                  Pour Google Drive, partagez le fichier en « Tous les utilisateurs disposant du
+                  lien » — le lien est converti automatiquement pour l’affichage direct.
+                </p>
+              </div>
+            )}
           </div>
 
           {formError && (
@@ -556,7 +832,7 @@ export const ResourcesModule: React.FC = () => {
             <button type="button" onClick={() => setModalOpen(false)} className="hub-btn-secondary">
               Annuler
             </button>
-            <button type="submit" disabled={saving} className="hub-btn-primary">
+            <button type="submit" disabled={saving || compressing} className="hub-btn-primary">
               {saving ? 'Enregistrement…' : editing ? 'Enregistrer' : 'Publier'}
             </button>
           </div>

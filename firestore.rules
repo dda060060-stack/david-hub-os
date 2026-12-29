@@ -44,7 +44,7 @@ rules_version = '2';
 //   - description: string (required, 1..2000 chars) - resource description
 //   - category: string (required, one of ["Cours PDF", "Projet électronique", "Vidéo / Tuto", "Image / Schéma"])
 //   - fileUrl: string (required, starts with "https://", max 1000 chars)
-//   - thumbnailUrl: string (optional, "" or starts with "https://", max 1000 chars)
+//   - thumbnailUrl: string (optional, "", "https://..." <= 1000 chars, or base64 image data URL <= 350000 chars)
 //   - tags: list (optional, max 10 items)
 //   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
 //   - updatedAt: timestamp | string (optional, ISO 8601 if string)
@@ -214,9 +214,11 @@ service cloud.firestore {
         doc.fileUrl.size() <= 1000 &&
         doc.fileUrl.matches('^https://.+') &&
         (!('thumbnailUrl' in doc) || (
-          doc.thumbnailUrl is string &&
-          doc.thumbnailUrl.size() <= 1000 &&
-          (doc.thumbnailUrl == '' || doc.thumbnailUrl.matches('^https://.+'))
+          doc.thumbnailUrl is string && (
+            doc.thumbnailUrl == '' ||
+            (doc.thumbnailUrl.size() <= 1000 && doc.thumbnailUrl.matches('^https://.+')) ||
+            (doc.thumbnailUrl.size() <= 350000 && doc.thumbnailUrl.matches('^data:image/(webp|jpeg|png);base64,.+'))
+          )
         )) &&
         (!('tags' in doc) || (
           doc.tags is list &&
