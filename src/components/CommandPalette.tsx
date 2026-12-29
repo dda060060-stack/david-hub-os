@@ -33,7 +33,7 @@ interface PaletteItem {
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, onNavigate }) => {
-  const { data } = useHub();
+  const { data, user } = useHub();
   const { theme, toggleTheme } = useTheme();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,7 +87,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       icon: BookOpenCheck,
       external: true,
       action: () => {
-        window.open(n.url, '_blank', 'noopener,noreferrer');
+        if (user && n.url && n.url.startsWith('https://')) {
+          window.open(n.url, '_blank', 'noopener,noreferrer');
+        } else {
+          onNavigate('notebook');
+        }
         onClose();
       },
     }));

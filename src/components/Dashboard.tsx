@@ -25,7 +25,7 @@ interface DashboardProps {
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
-  const { data } = useHub();
+  const { data, user } = useHub();
   const timer = useTimer();
   const [now, setNow] = useState(() => Date.now());
 
@@ -408,14 +408,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               {data.notebooks.slice(0, 4).map((nb) => {
                 const pct =
                   nb.chaptersTotal > 0 ? Math.round((nb.chaptersMastered / nb.chaptersTotal) * 100) : 0;
-                return (
-                  <a
-                    key={nb.id}
-                    href={nb.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hub-subcard group p-4 transition-colors hover:border-line-strong"
-                  >
+                const canOpen = Boolean(user && nb.url && nb.url.startsWith('https://'));
+                const cardInner = (
+                  <>
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="line-clamp-1 text-sm font-semibold text-fg-strong group-hover:underline">
                         {nb.title}
@@ -434,7 +429,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                         style={{ width: `${Math.min(100, pct)}%` }}
                       />
                     </div>
+                  </>
+                );
+                return canOpen ? (
+                  <a
+                    key={nb.id}
+                    href={nb.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hub-subcard group p-4 transition-colors hover:border-line-strong"
+                  >
+                    {cardInner}
                   </a>
+                ) : (
+                  <button
+                    key={nb.id}
+                    type="button"
+                    onClick={() => onNavigate('notebook')}
+                    className="hub-subcard group p-4 text-left transition-colors hover:border-line-strong"
+                  >
+                    {cardInner}
+                  </button>
                 );
               })}
             </div>

@@ -8,6 +8,30 @@ interface AuthModalProps {
   onClose: () => void;
 }
 
+function translateAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const message = err instanceof Error ? err.message : '';
+  const combined = `${code} ${message}`;
+
+  if (combined.includes('auth/operation-not-allowed')) {
+    return "Cette méthode de connexion n'est pas encore activée.";
+  }
+  if (
+    combined.includes('auth/invalid-credential') ||
+    combined.includes('auth/wrong-password') ||
+    combined.includes('auth/user-not-found')
+  ) {
+    return 'E-mail ou mot de passe incorrect.';
+  }
+  if (combined.includes('auth/email-already-in-use')) {
+    return 'Cette adresse e-mail est déjà utilisée.';
+  }
+  return 'Impossible de vous connecter pour le moment. Réessayez plus tard.';
+}
+
 export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
   const { user, isCloudAvailable, signInGoogle, signInEmail, signUpEmail, signOutUser } = useHub();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -28,11 +52,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
       }
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de vous connecter. Vérifiez vos identifiants.'
-      );
+      setError(translateAuthError(err));
     } finally {
       setLoading(false);
     }
@@ -45,9 +65,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
       await signInGoogle();
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'La connexion avec Google a échoué.'
-      );
+      setError(translateAuthError(err));
     } finally {
       setLoading(false);
     }
@@ -70,10 +88,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
               en bas de page pour conserver une copie de sécurité.
             </p>
           </div>
-          <p className="text-xs leading-relaxed text-fg-subtle">
-            La synchronisation Cloud multi-appareils sera disponible dès l’activation du compte
-            connecté par l’administrateur de l’espace.
-          </p>
           <div className="flex justify-end">
             <button type="button" onClick={onClose} className="hub-btn-primary">
               Compris
@@ -148,7 +162,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
             </div>
 
             {error && (
-              <p className="rounded-xl border border-danger/40 bg-surface-deep px-3 py-2 text-xs text-danger">
+              <p className="rounded-xl border border-line-strong bg-[#18181B] px-3 py-2 text-xs text-fg">
                 {error}
               </p>
             )}

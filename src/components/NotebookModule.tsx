@@ -33,16 +33,56 @@ const STATUS_META: Record<NotebookStatus, { label: string; cls: string; bar: str
 };
 
 export const NotebookModule: React.FC = () => {
-  const { data, addNotebook, updateNotebook, deleteNotebook } = useHub();
+  const {
+    data,
+    user,
+    setAuthModalOpen,
+    addNotebook,
+    updateNotebook,
+    deleteNotebook,
+    updatePersonalLinks,
+  } = useHub();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<NotebookStatus | 'all'>('all');
+
+  // Private per-user personal links state
+  const savedNotebookUrl = data.personalLinks?.notebookLmUrl?.trim() ?? '';
+  const savedChannelUrl = data.personalLinks?.channelUrl?.trim() ?? '';
+  const [editingLinks, setEditingLinks] = useState(false);
+  const [linkNotebook, setLinkNotebook] = useState(savedNotebookUrl);
+  const [linkChannel, setLinkChannel] = useState(savedChannelUrl);
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  const isSafeHttpsUrl = (raw: string): boolean => {
+    if (!raw.trim()) return true;
+    try {
+      const parsed = new URL(raw.trim());
+      return parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  };
+
+  const handleSaveLinks = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSafeHttpsUrl(linkNotebook) || !isSafeHttpsUrl(linkChannel)) {
+      setLinkError('Veuillez saisir des adresses valides commençant par https://');
+      return;
+    }
+    setLinkError(null);
+    updatePersonalLinks({
+      notebookLmUrl: linkNotebook.trim() || undefined,
+      channelUrl: linkChannel.trim() || undefined,
+    });
+    setEditingLinks(false);
+  };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Notebook | null>(null);
   const [form, setForm] = useState<Omit<Notebook, 'id'>>({
     title: '',
     subject: '',
-    url: 'https://notebooklm.google.com/',
+    url: '',
     status: 'en_cours',
     chaptersMastered: 0,
     chaptersTotal: 8,
@@ -68,7 +108,7 @@ export const NotebookModule: React.FC = () => {
     setForm({
       title: '',
       subject: '',
-      url: 'https://notebooklm.google.com/',
+      url: '',
       status: 'en_cours',
       chaptersMastered: 0,
       chaptersTotal: 8,
@@ -133,6 +173,142 @@ export const NotebookModule: React.FC = () => {
           Nouveau carnet
         </button>
       </header>
+
+      {/* Private Per-User NotebookLM & Channel Links */}
+      <SpotlightCard as="section" className="p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-fg-strong">Mes raccourcis privés</h2>
+            <p className="mt-0.5 text-xs text-fg-muted">
+              Vos liens NotebookLM et de chaîne restent strictement privés sur votre compte.
+            </p>
+          </div>
+          {user && !editingLinks && (savedNotebookUrl || savedChannelUrl) && (
+            <button
+              type="button"
+              onClick={() => {
+                setLinkNotebook(savedNotebookUrl);
+                setLinkChannel(savedChannelUrl);
+                setLinkError(null);
+                setEditingLinks(true);
+              }}
+              className="hub-btn-secondary py-1.5 text-xs"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              Modifier
+            </button>
+          )}
+        </div>
+
+        {!user ? (
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-[#18181B] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-fg-muted">
+              Connectez-vous pour enregistrer votre propre carnet NotebookLM ou votre chaîne.
+            </p>
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="hub-btn-primary shrink-0 py-2 text-xs"
+            >
+              Se connecter
+            </button>
+          </div>
+        ) : editingLinks || (!savedNotebookUrl && !savedChannelUrl) ? (
+          <form onSubmit={handleSaveLinks} className="mt-4 space-y-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div>
+                <label className="hub-label">Lien NotebookLM personnel (https://)</label>
+                <input
+                  type="url"
+                  value={linkNotebook}
+                  onChange={(e) => setLinkNotebook(e.target.value)}
+                  placeholder="https://..."
+                  className="hub-input font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="hub-label">Lien de votre chaîne (https://)</label>
+                <input
+                  type="url"
+                  value={linkChannel}
+                  onChange={(e) => setLinkChannel(e.target.value)}
+                  placeholder="https://..."
+                  className="hub-input font-mono text-xs"
+                />
+              </div>
+            </div>
+            {linkError && (
+              <p className="rounded-xl border border-line-strong bg-[#18181B] px-3 py-2 text-xs text-fg">
+                {linkError}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              {(savedNotebookUrl || savedChannelUrl) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingLinks(false);
+                    setLinkError(null);
+                  }}
+                  className="hub-btn-secondary py-2 text-xs"
+                >
+                  Annuler
+                </button>
+              )}
+              <button type="submit" className="hub-btn-primary py-2 text-xs">
+                Enregistrer
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            {savedNotebookUrl && (
+              <div className="inline-flex items-center gap-1 rounded-full border border-line bg-[#18181B] p-1 pl-3.5">
+                <a
+                  href={savedNotebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-arrow inline-flex items-center gap-1.5 text-xs font-medium text-fg-strong hover:underline"
+                >
+                  Mon NotebookLM
+                  <ArrowUpRight className="link-arrow-icon h-3.5 w-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => updatePersonalLinks({ notebookLmUrl: undefined })}
+                  className="rounded-full p-1 text-fg-subtle hover:text-fg-strong"
+                  title="Supprimer ce lien"
+                  aria-label="Supprimer le lien NotebookLM"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            )}
+            {savedChannelUrl && (
+              <div className="inline-flex items-center gap-1 rounded-full border border-line bg-[#18181B] p-1 pl-3.5">
+                <a
+                  href={savedChannelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-arrow inline-flex items-center gap-1.5 text-xs font-medium text-fg-strong hover:underline"
+                >
+                  Ma chaîne
+                  <ArrowUpRight className="link-arrow-icon h-3.5 w-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => updatePersonalLinks({ channelUrl: undefined })}
+                  className="rounded-full p-1 text-fg-subtle hover:text-fg-strong"
+                  title="Supprimer ce lien"
+                  aria-label="Supprimer le lien de chaîne"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </SpotlightCard>
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -286,15 +462,25 @@ export const NotebookModule: React.FC = () => {
                     )}
                   </div>
 
-                  <a
-                    href={nb.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="pill-koda inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-fg-strong px-4 py-1.5 text-xs font-semibold text-ink hover:bg-fg"
-                  >
-                    Ouvrir
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </a>
+                  {user && nb.url && nb.url.startsWith('https://') ? (
+                    <a
+                      href={nb.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="pill-koda inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-fg-strong px-4 py-1.5 text-xs font-semibold text-ink hover:bg-fg"
+                    >
+                      Ouvrir
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => (user ? openEdit(nb) : setAuthModalOpen(true))}
+                      className="hub-chip transition-colors hover:border-line-strong hover:text-fg-strong"
+                    >
+                      {user ? 'Ajouter un lien' : 'Lien privé'}
+                    </button>
+                  )}
                 </div>
               </SpotlightCard>
             );
@@ -344,13 +530,12 @@ export const NotebookModule: React.FC = () => {
             </div>
           </div>
           <div>
-            <label className="hub-label">Lien direct NotebookLM *</label>
+            <label className="hub-label">Lien privé NotebookLM (optionnel, https://)</label>
             <input
               type="url"
-              required
               value={form.url}
               onChange={(e) => setForm({ ...form, url: e.target.value })}
-              placeholder="https://notebooklm.google.com/notebook/..."
+              placeholder="https://..."
               className="hub-input font-mono text-xs"
             />
           </div>

@@ -119,6 +119,11 @@ export interface FocusSettings {
   soundEnabled: boolean;
 }
 
+export interface PersonalLinks {
+  notebookLmUrl?: string;
+  channelUrl?: string;
+}
+
 export interface HubData {
   courses: Course[];
   evaluations: Evaluation[];
@@ -131,6 +136,7 @@ export interface HubData {
   focusSessions: FocusSession[];
   focusSettings: FocusSettings;
   journalEntries: JournalEntry[];
+  personalLinks?: PersonalLinks;
   updatedAt: string;
 }
 

@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Cloud,
-  CloudOff,
   Download,
   Grid,
-  HardDrive,
   Moon,
   RotateCcw,
   Search,
   Sun,
   Upload,
+  User,
 } from 'lucide-react';
 import { TabId } from '../types';
 import { useHub } from '../context/HubContext';
@@ -35,10 +34,17 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
 ];
 
 export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children }) => {
-  const { syncMode, user, resetToSeedData, exportBackup, importBackup } = useHub();
+  const {
+    syncMode,
+    user,
+    isAuthModalOpen,
+    setAuthModalOpen,
+    resetToSeedData,
+    exportBackup,
+    importBackup,
+  } = useHub();
   const { isRunning, formatted } = useTimer();
   const { theme, toggleTheme, gridEnabled, toggleGrid } = useTheme();
-  const [authOpen, setAuthOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -76,21 +82,15 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const SyncIcon =
-    syncMode === 'cloud-error'
-      ? CloudOff
-      : syncMode === 'local'
-        ? HardDrive
-        : Cloud;
+  const SyncIcon = user ? Cloud : User;
 
-  const statusText =
-    syncMode === 'cloud-synced'
-      ? 'Firestore en ligne'
-      : syncMode === 'cloud-syncing'
-        ? 'Synchronisation…'
-        : syncMode === 'cloud-error'
-          ? 'Erreur Cloud'
-          : 'Mode Local';
+  const statusText = user
+    ? syncMode === 'cloud-syncing'
+      ? 'Synchronisation…'
+      : syncMode === 'cloud-error'
+        ? 'Synchronisation'
+        : 'Synchronisé'
+    : 'Mon compte';
 
   return (
     <div
@@ -293,7 +293,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    setAuthOpen(true);
+                    setAuthModalOpen(true);
                   }}
                   className="hub-btn-secondary flex-1 py-2 text-xs"
                 >
@@ -333,22 +333,14 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
 
             <div className="space-y-1.5 pt-2">
               <p className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-                État des services
+                Sauvegarde
               </p>
               <button
                 type="button"
-                onClick={() => setAuthOpen(true)}
+                onClick={() => setAuthModalOpen(true)}
                 className="flex items-center gap-2 text-xs text-fg-muted transition-colors hover:text-fg-strong"
               >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    syncMode === 'cloud-error'
-                      ? 'bg-danger'
-                      : syncMode === 'cloud-syncing'
-                        ? 'bg-fg-muted'
-                        : 'bg-success'
-                  }`}
-                />
+                <SyncIcon className="h-3.5 w-3.5 text-fg-subtle" />
                 <span>{user ? user.email ?? statusText : statusText}</span>
               </button>
             </div>
@@ -434,10 +426,10 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
               <li>
                 <button
                   type="button"
-                  onClick={() => setAuthOpen(true)}
+                  onClick={() => setAuthModalOpen(true)}
                   className="text-fg-muted transition-colors hover:text-fg-strong"
                 >
-                  Connexion Cloud / Firestore
+                  Mon compte
                 </button>
               </li>
             </ul>
@@ -464,7 +456,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         </div>
       )}
 
-      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <AuthModal open={isAuthModalOpen} onClose={() => setAuthModalOpen(false)} />
 
       <CommandPalette
         open={searchOpen}

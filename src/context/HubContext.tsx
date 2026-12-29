@@ -19,6 +19,7 @@ import {
   HubData,
   JournalEntry,
   Notebook,
+  PersonalLinks,
   SyncMode,
 } from '../types';
 import { createSeedData } from '../data/seedData';
@@ -39,6 +40,8 @@ interface HubContextValue {
   syncError: string | null;
   user: User | null;
   isCloudAvailable: boolean;
+  isAuthModalOpen: boolean;
+  setAuthModalOpen: (open: boolean) => void;
   // Global actions
   resetToSeedData: () => void;
   exportBackup: () => void;
@@ -85,6 +88,8 @@ interface HubContextValue {
   addJournalEntry: (entry: Omit<JournalEntry, 'id' | 'createdAt'>) => void;
   updateJournalEntry: (id: string, patch: Partial<Omit<JournalEntry, 'id' | 'createdAt'>>) => void;
   deleteJournalEntry: (id: string) => void;
+  // Private per-user links
+  updatePersonalLinks: (patch: Partial<PersonalLinks>) => void;
 }
 
 const HubContext = createContext<HubContextValue | null>(null);
@@ -96,6 +101,7 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     isFirebaseConfigured ? 'cloud-signed-out' : 'local'
   );
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [isAuthModalOpen, setAuthModalOpen] = useState(false);
 
   const ignoreNextCloudSave = useRef(false);
   const cloudSaveTimer = useRef<number | null>(null);
@@ -135,9 +141,8 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           await saveCloudData(nextUser.uid, localNow);
         }
         setSyncMode('cloud-synced');
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Erreur de synchronisation Firestore';
-        setSyncError(msg);
+      } catch {
+        setSyncError('Impossible de synchroniser vos données pour le moment.');
         setSyncMode('cloud-error');
       }
     });
@@ -212,9 +217,8 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await saveCloudData(user.uid, data);
         setSyncError(null);
         setSyncMode('cloud-synced');
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Erreur d’écriture Firestore';
-        setSyncError(msg);
+      } catch {
+        setSyncError('Impossible d’enregistrer vos modifications pour le moment.');
         setSyncMode('cloud-error');
       }
     }, 450);
@@ -598,6 +602,20 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [commit]
   );
 
+  // Private per-user links (stored strictly inside users/{uid})
+  const updatePersonalLinks = useCallback(
+    (patch: Partial<PersonalLinks>) => {
+      commit((prev) => ({
+        ...prev,
+        personalLinks: {
+          ...(prev.personalLinks ?? {}),
+          ...patch,
+        },
+      }));
+    },
+    [commit]
+  );
+
   const value = useMemo<HubContextValue>(
     () => ({
       data,
@@ -605,6 +623,8 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       syncError,
       user,
       isCloudAvailable: isFirebaseConfigured,
+      isAuthModalOpen,
+      setAuthModalOpen,
       resetToSeedData,
       exportBackup,
       importBackup,
@@ -640,12 +660,14 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addJournalEntry,
       updateJournalEntry,
       deleteJournalEntry,
+      updatePersonalLinks,
     }),
     [
       data,
       syncMode,
       syncError,
       user,
+      isAuthModalOpen,
       resetToSeedData,
       exportBackup,
       importBackup,
@@ -681,6 +703,7 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addJournalEntry,
       updateJournalEntry,
       deleteJournalEntry,
+      updatePersonalLinks,
     ]
   );
 
