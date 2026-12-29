@@ -114,14 +114,22 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  // Auto-rotate hero scenes every 6.5s
+  const activeScenes = useMemo(
+    () => HERO_SCENES.filter((s) => !failedScenes[s.id]),
+    [failedScenes]
+  );
+
+  // Auto-rotate hero scenes every 6.5s (skipping any missing/failed image)
   useEffect(() => {
-    if (heroHovered || !tabVisible) return;
+    if (heroHovered || !tabVisible || activeScenes.length <= 1) return;
     const id = window.setInterval(() => {
-      setSceneIndex((prev) => (prev + 1) % HERO_SCENES.length);
+      setSceneIndex((prev) => (prev + 1) % activeScenes.length);
     }, HERO_SCENE_DURATION_MS);
     return () => window.clearInterval(id);
-  }, [heroHovered, tabVisible]);
+  }, [heroHovered, tabVisible, activeScenes.length]);
+
+  const safeSceneIndex = activeScenes.length > 0 ? sceneIndex % activeScenes.length : 0;
+  const currentScene = activeScenes[safeSceneIndex] ?? null;
 
   const handleSceneError = (sceneId: string) => {
     setFailedScenes((prev) => (prev[sceneId] ? prev : { ...prev, [sceneId]: true }));
@@ -212,11 +220,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         >
           {/* z-0: Cinematic engineering scenes stack (Ken Burns + cross-fade) */}
           <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-            {HERO_SCENES.map((scene, idx) => {
-              if (failedScenes[scene.id]) return null;
-              const shouldRender = idx === 0 || preloadOthers || idx === sceneIndex;
+            {activeScenes.map((scene, idx) => {
+              const shouldRender = idx === 0 || preloadOthers || idx === safeSceneIndex;
               if (!shouldRender) return null;
-              const isActive = idx === sceneIndex;
+              const isActive = idx === safeSceneIndex;
               return (
                 <img
                   key={scene.id}
@@ -226,7 +233,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   loading={idx === 0 ? 'eager' : 'lazy'}
                   fetchPriority={idx === 0 ? 'high' : 'low'}
                   onError={() => handleSceneError(scene.id)}
-                  className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-[1400ms] ease-in-out ${
+                  className={`absolute inset-0 h-full w-full object-cover object-right transition-opacity duration-[1400ms] ease-in-out ${
                     isActive ? `opacity-100 ${scene.motion}` : 'opacity-0'
                   }`}
                 />
@@ -236,7 +243,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
           {/* z-10: Calibrated midnight-blue scrim (readable left, open right) */}
           <div
-            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#02060d]/95 via-[#04101f]/78 to-[#051427]/32"
+            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#02060d]/95 via-[#04101f]/78 to-[#051427]/30"
             aria-hidden="true"
           />
           <div
@@ -244,7 +251,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             aria-hidden="true"
           />
           <div
-            className="pointer-events-none absolute inset-0 z-10 bg-[#02060d]/65 sm:bg-transparent"
+            className="pointer-events-none absolute inset-0 z-10 bg-[#02060d]/60 sm:bg-transparent"
             aria-hidden="true"
           />
 
@@ -335,40 +342,42 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* z-30: Discreet bottom-right scene indicator + 4 clickable progress segments */}
-          <div className="absolute bottom-3 right-4 z-30 flex items-center gap-2.5 sm:bottom-4 sm:right-6">
-            <span className="hidden font-mono text-[11px] text-white/75 sm:inline">
-              {HERO_SCENES[sceneIndex].label}
-            </span>
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="Scènes de la bannière">
-              {HERO_SCENES.map((scene, idx) => {
-                const isActive = idx === sceneIndex;
-                return (
-                  <button
-                    key={scene.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Afficher la scène ${scene.label}`}
-                    onClick={() => setSceneIndex(idx)}
-                    className={`relative h-[3px] overflow-hidden rounded-full bg-white/25 transition-all duration-300 ${
-                      isActive ? 'w-8' : 'w-4 hover:bg-white/45'
-                    }`}
-                  >
-                    {isActive && (
-                      <span
-                        key={`${scene.id}-${sceneIndex}`}
-                        className="hero-segment-fill absolute inset-0 rounded-full bg-[#38bdf8]"
-                        style={{
-                          animationPlayState: heroHovered || !tabVisible ? 'paused' : 'running',
-                        }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
+          {/* z-30: Discreet bottom-right scene indicator + clickable progress segments */}
+          {currentScene && (
+            <div className="absolute bottom-3 right-4 z-30 flex items-center gap-2.5 sm:bottom-4 sm:right-6">
+              <span className="hidden font-mono text-[11px] text-white/80 sm:inline">
+                {currentScene.label}
+              </span>
+              <div className="flex items-center gap-1.5" role="tablist" aria-label="Scènes de la bannière">
+                {activeScenes.map((scene, idx) => {
+                  const isActive = idx === safeSceneIndex;
+                  return (
+                    <button
+                      key={scene.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={`Afficher la scène ${scene.label}`}
+                      onClick={() => setSceneIndex(idx)}
+                      className={`relative h-[3px] overflow-hidden rounded-full bg-white/25 transition-all duration-300 ${
+                        isActive ? 'w-8' : 'w-4 hover:bg-white/45'
+                      }`}
+                    >
+                      {isActive && (
+                        <span
+                          key={`${scene.id}-${safeSceneIndex}`}
+                          className="hero-segment-fill absolute inset-0 rounded-full bg-[#38bdf8]"
+                          style={{
+                            animationPlayState: heroHovered || !tabVisible ? 'paused' : 'running',
+                          }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
 
