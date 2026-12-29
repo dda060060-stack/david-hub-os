@@ -63,7 +63,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
     const nav: PaletteItem[] = [
       { id: 'nav-dash', group: 'Navigation', title: 'Tableau de bord', subtitle: 'Vue synthétique du jour', icon: LayoutDashboard, action: go('dashboard') },
       { id: 'nav-acad', group: 'Navigation', title: 'Académique', subtitle: 'Emploi du temps & Évaluations', icon: CalendarClock, action: go('academic') },
-      { id: 'nav-nb', group: 'Navigation', title: 'NotebookLM', subtitle: 'Carnets de révision', icon: BookOpenCheck, action: go('notebook') },
+      { id: 'nav-nb', group: 'Navigation', title: 'Mon lien', subtitle: 'Espace lien personnel', icon: BookOpenCheck, action: go('notebook') },
       { id: 'nav-cge', group: 'Navigation', title: 'CGE – U-AUBEN', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
       { id: 'nav-focus', group: 'Navigation', title: 'Focus & Routine', subtitle: 'Minuteur Pomodoro, habitudes & journal', icon: Timer, action: go('focus') },
       {
@@ -79,22 +79,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       },
     ];
 
-    const notebooks: PaletteItem[] = data.notebooks.map((n) => ({
-      id: `nb-${n.id}`,
-      group: 'NotebookLM',
-      title: n.title,
-      subtitle: `${n.subject} · ${n.chaptersMastered}/${n.chaptersTotal} chap.`,
-      icon: BookOpenCheck,
-      external: true,
-      action: () => {
-        if (user && n.url && n.url.startsWith('https://')) {
-          window.open(n.url, '_blank', 'noopener,noreferrer');
-        } else {
-          onNavigate('notebook');
-        }
-        onClose();
-      },
-    }));
+    const personalLinkItems: PaletteItem[] =
+      user && data.personalLinks?.notebookLmUrl?.startsWith('https://')
+        ? [
+            {
+              id: 'personal-link-main',
+              group: 'Mon lien',
+              title: 'Ouvrir mon lien personnel',
+              subtitle: 'Accès rapide privé',
+              icon: BookOpenCheck,
+              external: true,
+              action: () => {
+                window.open(data.personalLinks!.notebookLmUrl!, '_blank', 'noopener,noreferrer');
+                onClose();
+              },
+            },
+          ]
+        : [];
 
     const courses: PaletteItem[] = data.courses.map((c) => ({
       id: `crs-${c.id}`,
@@ -123,7 +124,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       action: go('cge'),
     }));
 
-    return [...nav, ...notebooks, ...evals, ...courses, ...tasks];
+    return [...nav, ...personalLinkItems, ...evals, ...courses, ...tasks];
   }, [data, onNavigate, onClose, theme, toggleTheme]);
 
   const filtered = useMemo(() => {
@@ -160,7 +161,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher un cours, un carnet NotebookLM, une tâche CGE…"
+            placeholder="Rechercher un cours, une tâche CGE ou un raccourci…"
             className="h-14 w-full bg-transparent pl-13 pr-12 text-base text-fg placeholder:text-fg-subtle outline-none"
             style={{ paddingLeft: '3.25rem' }}
           />

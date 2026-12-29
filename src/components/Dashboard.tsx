@@ -25,7 +25,7 @@ interface DashboardProps {
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
-  const { data, user } = useHub();
+  const { data, user, setAuthModalOpen } = useHub();
   const timer = useTimer();
   const [now, setNow] = useState(() => Date.now());
 
@@ -98,14 +98,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     [data.habits, data.habitLogs]
   );
 
-  const avgNotebookProgress = useMemo(() => {
-    if (data.notebooks.length === 0) return 0;
-    const sum = data.notebooks.reduce((acc, n) => {
-      const pct = n.chaptersTotal > 0 ? (n.chaptersMastered / n.chaptersTotal) * 100 : 0;
-      return acc + Math.min(100, pct);
-    }, 0);
-    return Math.round(sum / data.notebooks.length);
-  }, [data.notebooks]);
+  const savedPersonalLink = user ? (data.personalLinks?.notebookLmUrl?.trim() ?? '') : '';
 
   return (
     <div className="space-y-12 animate-appear">
@@ -120,7 +113,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               Apprendre. Structurer. Avancer.
             </h1>
             <p className="hero-stagger-3 mt-4 max-w-[56ch] text-base leading-relaxed text-fg-muted sm:text-lg">
-              Poste de pilotage personnel Hub TechGenie — emploi du temps, carnets NotebookLM,
+              Poste de pilotage personnel Hub TechGenie — emploi du temps, espace Mon lien,
               projets CGE U-AUBEN et concentration.
             </p>
           </div>
@@ -138,7 +131,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               onClick={() => onNavigate('notebook')}
               className="hub-btn-secondary"
             >
-              NotebookLM
+              Mon lien
             </button>
           </div>
         </div>
@@ -254,21 +247,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             className="p-6 text-left"
           >
             <p className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-              NotebookLM
+              Mon lien
             </p>
             <div className="mt-4">
-              <p className="font-display text-3xl font-extrabold tracking-tight text-fg-strong tabular-nums">
-                {avgNotebookProgress}%
+              <p className="font-display text-2xl font-extrabold tracking-tight text-fg-strong">
+                {user ? (savedPersonalLink ? 'Enregistré' : 'Non défini') : 'Privé'}
               </p>
-              <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-fg/10">
-                <div
-                  className="h-full rounded-full bg-fg-strong transition-all duration-500 ease-koda-out"
-                  style={{ width: `${avgNotebookProgress}%` }}
-                />
-              </div>
               <p className="mt-2 font-mono text-[11px] text-fg-muted">
-                {data.notebooks.length} carnets ·{' '}
-                {data.notebooks.filter((n) => n.status === 'maitrise').length} maîtrisé(s)
+                {user
+                  ? savedPersonalLink
+                    ? 'Accès rapide prêt'
+                    : 'Ajouter votre lien'
+                  : 'Connexion requise'}
               </p>
             </div>
           </SpotlightCard>
@@ -393,66 +383,62 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           <SpotlightCard as="div" className="p-6 lg:col-span-7">
             <div className="mb-4 flex items-center justify-between border-b border-line pb-4">
               <h2 className="text-lg font-semibold tracking-tight text-fg-strong">
-                Carnets NotebookLM
+                Mon lien personnel
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('notebook')}
                 className="link-arrow inline-flex items-center gap-1 border-b border-line-strong pb-0.5 text-xs font-medium text-fg transition-colors hover:border-fg-strong"
               >
-                Tout voir
+                Gérer
                 <ArrowUpRight className="link-arrow-icon h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {data.notebooks.slice(0, 4).map((nb) => {
-                const pct =
-                  nb.chaptersTotal > 0 ? Math.round((nb.chaptersMastered / nb.chaptersTotal) * 100) : 0;
-                const canOpen = Boolean(user && nb.url && nb.url.startsWith('https://'));
-                const cardInner = (
-                  <>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="line-clamp-1 text-sm font-semibold text-fg-strong group-hover:underline">
-                        {nb.title}
-                      </h3>
-                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-fg-subtle group-hover:text-fg-strong" />
-                    </div>
-                    <div className="mt-3 flex items-center justify-between font-mono text-[11px] text-fg-muted">
-                      <span>
-                        {nb.chaptersMastered}/{nb.chaptersTotal} chap.
-                      </span>
-                      <span className="font-semibold text-fg-strong tabular-nums">{pct}%</span>
-                    </div>
-                    <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-fg/10">
-                      <div
-                        className="h-full rounded-full bg-fg-strong"
-                        style={{ width: `${Math.min(100, pct)}%` }}
-                      />
-                    </div>
-                  </>
-                );
-                return canOpen ? (
-                  <a
-                    key={nb.id}
-                    href={nb.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hub-subcard group p-4 transition-colors hover:border-line-strong"
-                  >
-                    {cardInner}
-                  </a>
-                ) : (
-                  <button
-                    key={nb.id}
-                    type="button"
-                    onClick={() => onNavigate('notebook')}
-                    className="hub-subcard group p-4 text-left transition-colors hover:border-line-strong"
-                  >
-                    {cardInner}
-                  </button>
-                );
-              })}
-            </div>
+            {!user ? (
+              <div className="hub-subcard flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-fg-muted">
+                  Connectez-vous pour enregistrer votre lien personnel.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="hub-btn-primary shrink-0 py-2 text-xs"
+                >
+                  Se connecter
+                </button>
+              </div>
+            ) : savedPersonalLink ? (
+              <div className="hub-subcard flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className="hub-chip-solid">Privé</span>
+                  <p className="mt-2 text-sm text-fg-muted">
+                    Votre lien personnel est prêt et accessible en un clic.
+                  </p>
+                </div>
+                <a
+                  href={savedPersonalLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hub-btn-primary shrink-0"
+                >
+                  Ouvrir mon lien
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+              </div>
+            ) : (
+              <div className="hub-subcard flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-fg-muted">
+                  Aucun lien enregistré pour le moment.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('notebook')}
+                  className="hub-btn-secondary shrink-0 py-2 text-xs"
+                >
+                  Ajouter mon lien
+                </button>
+              </div>
+            )}
           </SpotlightCard>
 
           <SpotlightCard as="div" className="p-6 lg:col-span-5">

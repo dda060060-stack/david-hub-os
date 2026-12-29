@@ -28,7 +28,7 @@ interface LayoutProps {
 const NAV_ITEMS: { id: TabId; label: string }[] = [
   { id: 'dashboard', label: 'Accueil' },
   { id: 'academic', label: 'Académique' },
-  { id: 'notebook', label: 'NotebookLM' },
+  { id: 'notebook', label: 'Mon lien' },
   { id: 'cge', label: 'CGE' },
   { id: 'focus', label: 'Focus' },
 ];

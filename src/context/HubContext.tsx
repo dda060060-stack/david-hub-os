@@ -117,9 +117,22 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setUser(nextUser);
       setSyncError(null);
       if (!nextUser) {
+        // Immediately wipe any previous user's personal links from memory
+        setData((prev) => ({
+          ...prev,
+          notebooks: [],
+          personalLinks: {},
+        }));
         setSyncMode('cloud-signed-out');
         return;
       }
+
+      // Immediately clear previous account's personal links before fetching the new account
+      setData((prev) => ({
+        ...prev,
+        notebooks: [],
+        personalLinks: {},
+      }));
 
       setSyncMode('cloud-syncing');
       try {
@@ -130,14 +143,16 @@ export const HubProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const merged: HubData = {
             ...seed,
             ...remote,
+            notebooks: [],
+            personalLinks: remote.personalLinks ?? {},
             focusSettings: { ...seed.focusSettings, ...(remote.focusSettings ?? {}) },
             habitLogs: remote.habitLogs ?? {},
           };
           setData(merged);
           saveLocalData(merged);
         } else {
-          // Seed cloud with current local state on first sign-in
-          const localNow = loadLocalData();
+          // Seed cloud with current local state (without legacy notebooks) on first sign-in
+          const localNow = { ...loadLocalData(), notebooks: [], personalLinks: {} };
           await saveCloudData(nextUser.uid, localNow);
         }
         setSyncMode('cloud-synced');

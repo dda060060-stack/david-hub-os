@@ -18,6 +18,8 @@ export function loadLocalData(): HubData {
     return {
       ...seed,
       ...parsed,
+      // Always wipe legacy pre-filled notebooks from previous versions
+      notebooks: [],
       focusSettings: { ...seed.focusSettings, ...(parsed.focusSettings ?? {}) },
       habitLogs: parsed.habitLogs ?? seed.habitLogs,
     };
