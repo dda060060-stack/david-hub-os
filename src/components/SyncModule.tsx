@@ -841,7 +841,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   'whatsapp'
                 )
               }
-              className="hub-btn-primary px-4 py-2 text-xs"
+              className="hub-btn-secondary px-4 py-2 text-xs"
             >
               {copyFeedback === 'whatsapp' ? (
                 <Check className="h-3.5 w-3.5" />
@@ -867,10 +867,10 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
 
         {/* Pinned validated slot */}
         {meeting.validatedSlot && validatedSlotStats && (
-          <div className="hub-card flex flex-col gap-4 border-fg/25 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="hub-card flex flex-col gap-4 border-brand-orange p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="hub-chip-solid inline-flex items-center gap-1">
+                <span className="hub-chip-orange inline-flex items-center gap-1">
                   <CalendarCheck2 className="h-3 w-3" />
                   Créneau validé
                 </span>
@@ -941,7 +941,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={idx === 0 ? 'hub-chip-solid font-mono' : 'hub-chip font-mono'}>
+                        <span className={idx === 0 ? 'hub-chip-orange font-mono' : 'hub-chip font-mono'}>
                           #{idx + 1}
                         </span>
                         <span className="font-mono text-xs text-fg-muted tabular-nums">
@@ -981,8 +981,8 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                         }
                         className={
                           isThisValidated
-                            ? 'hub-btn-secondary w-full py-2 text-xs'
-                            : 'hub-btn-primary w-full py-2 text-xs'
+                            ? 'hub-btn-orange w-full py-2 text-xs'
+                            : 'hub-btn-blue w-full py-2 text-xs'
                         }
                       >
                         <CalendarCheck2 className="h-3.5 w-3.5" />
@@ -1053,7 +1053,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                     setAiError(null);
                     setAiPanelOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full bg-fg-strong px-4 py-2 text-xs font-medium text-ink transition-opacity hover:opacity-90"
+                  className="hub-btn-orange px-4 py-2 text-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Importer / Scanner
@@ -1069,9 +1069,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   Indisponible
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="flex h-3 w-4 items-center justify-center rounded border border-black/40 bg-black/[0.16] dark:border-white/45 dark:bg-white/[0.20]">
-                    <span className="h-1 w-1 rounded-full bg-fg-strong/75" />
-                  </span>
+                  <span className="h-3 w-4 rounded border border-brand-blue bg-brand-blue" />
                   Libre
                 </span>
               </div>
@@ -1169,12 +1167,12 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                             aria-pressed={active}
                             className={`flex h-6 touch-none items-center justify-center rounded-lg border transition-colors duration-100 ${
                               active
-                                ? 'border-black/40 bg-black/[0.16] hover:bg-black/[0.22] dark:border-white/45 dark:bg-white/[0.20] dark:hover:bg-white/[0.28]'
+                                ? 'border-brand-blue bg-brand-blue hover:border-brand-blue-hover hover:bg-brand-blue-hover'
                                 : 'border-black/[0.08] bg-black/[0.03] hover:bg-black/[0.07] dark:border-white/[0.07] dark:bg-white/[0.03] dark:hover:bg-white/[0.08]'
                             }`}
                           >
                             {active && (
-                              <span className="h-1 w-1 rounded-full bg-fg-strong/70" />
+                              <span className="h-1 w-1 rounded-full bg-white" />
                             )}
                           </button>
                         );
@@ -1202,7 +1200,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   ? 'Enregistré avec votre compte.'
                   : 'Mode invité : modifiable depuis ce navigateur.'}
               </p>
-              <button type="submit" disabled={saving} className="hub-btn-primary px-6 py-2.5 text-sm">
+              <button type="submit" disabled={saving} className="hub-btn-blue px-6 py-2.5 text-sm">
                 <Check className="h-4 w-4" />
                 {saving ? 'Enregistrement…' : 'Enregistrer mes disponibilités'}
               </button>
@@ -1358,7 +1356,9 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                         <p className="truncate text-xs text-fg-muted">{p.affiliation}</p>
                       )}
                       <div className="flex items-center gap-2 pt-1">
-                        <span className="hub-chip">{MODE_LABELS[p.mode] ?? 'Manuel'}</span>
+                        <span className={p.mode === 'ai' ? 'hub-chip-orange' : 'hub-chip'}>
+                          {MODE_LABELS[p.mode] ?? 'Manuel'}
+                        </span>
                         <span className="font-mono text-[10px] text-fg-subtle">
                           {p.freeSlots?.length ?? 0} h libres
                         </span>
@@ -1428,7 +1428,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                       setAiError(null);
                       aiFileInputRef.current?.click();
                     }}
-                    className="inline-flex items-center gap-2 rounded-full border border-fg-strong bg-fg-strong px-4 py-2 text-xs font-medium text-ink transition-opacity hover:opacity-90"
+                    className="hub-btn-blue px-4 py-2 text-xs"
                   >
                     <ScanLine className="h-3.5 w-3.5" />
                     Scanner (IA)
@@ -1633,7 +1633,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
               setCreateError(null);
               setCreateOpen(true);
             }}
-            className="hub-btn-primary shrink-0 px-5 py-2.5 text-sm"
+            className="hub-btn-blue shrink-0 px-5 py-2.5 text-sm"
           >
             <Plus className="h-4 w-4" />
             Créer une salle
@@ -1675,7 +1675,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
             <button
               type="submit"
               disabled={joinLoading}
-              className="hub-btn-primary px-5 py-2.5 text-sm"
+              className="hub-btn-blue px-5 py-2.5 text-sm"
             >
               <Link2 className="h-4 w-4" />
               {joinLoading ? 'Recherche…' : 'Rejoindre'}
@@ -1866,7 +1866,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
             >
               Annuler
             </button>
-            <button type="submit" disabled={creating} className="hub-btn-primary">
+            <button type="submit" disabled={creating} className="hub-btn-blue">
               <Plus className="h-4 w-4" />
               {creating ? 'Création…' : 'Créer la salle'}
             </button>

@@ -92,12 +92,30 @@
     @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-fg-strong px-5 py-2.5 text-sm font-semibold text-ink hover:bg-fg disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  /* Brand indigo CTA (reserved strictly for Navbar / Hero primary action) */
-  .hub-btn-brand {
-    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50;
+  /* Brand blue CTA (Focus & primary actions — solid flat, zero gradient) */
+  .hub-btn-brand,
+  .hub-btn-blue {
+    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .hub-btn-brand:hover {
-    background-color: rgb(var(--brand-hover));
+  .hub-btn-brand:hover,
+  .hub-btn-blue:hover {
+    background-color: rgb(var(--brand-blue-hover));
+  }
+
+  /* Brand orange CTA (featured secondary action — solid flat, zero gradient) */
+  .hub-btn-orange {
+    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .hub-btn-orange:hover {
+    background-color: rgb(var(--brand-orange-hover));
+  }
+
+  /* Solid brand status badges */
+  .hub-chip-orange {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white;
+  }
+  .hub-chip-blue {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-brand-blue px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white;
   }
 
   .hub-btn-secondary {

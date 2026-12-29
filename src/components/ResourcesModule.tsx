@@ -453,7 +453,7 @@ export const ResourcesModule: React.FC = () => {
           </p>
         </div>
         {isAdmin && (
-          <button type="button" onClick={openNew} className="hub-btn-primary shrink-0">
+          <button type="button" onClick={openNew} className="hub-btn-blue shrink-0">
             <Plus className="h-4 w-4" />
             Ajouter une ressource
           </button>
@@ -479,9 +479,9 @@ export const ResourcesModule: React.FC = () => {
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-medium transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
                   active
-                    ? 'border-fg-strong bg-fg-strong text-ink'
+                    ? 'border-brand-orange bg-brand-orange text-white'
                     : 'border-line bg-surface-deep text-fg-muted hover:text-fg-strong'
                 }`}
               >
@@ -590,7 +590,7 @@ export const ResourcesModule: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setPlayingVideo({ title: item.title, ytId })}
-                      className="hub-btn-primary w-full py-2 text-xs"
+                      className="hub-btn-blue w-full py-2 text-xs"
                     >
                       <Play className="h-3.5 w-3.5" />
                       Regarder
@@ -600,7 +600,7 @@ export const ResourcesModule: React.FC = () => {
                       href={downloadUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hub-btn-primary w-full py-2 text-xs"
+                      className="hub-btn-blue w-full py-2 text-xs"
                     >
                       <ArrowDownToLine className="h-3.5 w-3.5" />
                       Télécharger / Ouvrir
@@ -857,7 +857,7 @@ export const ResourcesModule: React.FC = () => {
             <button type="button" onClick={() => setModalOpen(false)} className="hub-btn-secondary">
               Annuler
             </button>
-            <button type="submit" disabled={saving || compressing} className="hub-btn-primary">
+            <button type="submit" disabled={saving || compressing} className="hub-btn-blue">
               {saving ? 'Enregistrement…' : editing ? 'Enregistrer' : 'Publier'}
             </button>
           </div>

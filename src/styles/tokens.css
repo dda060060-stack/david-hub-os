@@ -46,6 +46,11 @@
   --slate-accent: 122 129 161;   /* #7a81a1 */
   --brand: 88 101 242;           /* #5865f2 — unique primary CTA */
   --brand-hover: 71 82 196;      /* #4752c4 */
+  /* Official Hub TechGenie solid brand colors (zero pastel, zero gradient) */
+  --brand-blue: 88 101 242;        /* #5865f2 — restored Session Focus blue */
+  --brand-blue-hover: 71 82 196;   /* #4752c4 */
+  --brand-orange: 194 65 12;       /* #c2410c — logo #f97316 darkened for WCAG AA white text */
+  --brand-orange-hover: 154 52 18; /* #9a3412 */
   --success: 35 165 90;          /* #23a55a — status dot only */
   --warning: 240 178 50;         /* #f0b232 — status dot only */
   --danger: 242 63 67;           /* #f23f43 — destructive/error only */
@@ -72,6 +77,10 @@
   --slate-accent: 92 100 133;    /* #5c6485 */
   --brand: 59 91 219;            /* #3b5bdb */
   --brand-hover: 47 75 196;      /* #2f4bc4 */
+  --brand-blue: 59 91 219;         /* #3b5bdb — restored light Session Focus blue */
+  --brand-blue-hover: 47 75 196;   /* #2f4bc4 */
+  --brand-orange: 194 65 12;       /* #c2410c — solid contrast on #f6f2ea & white text */
+  --brand-orange-hover: 154 52 18; /* #9a3412 */
   --success: 27 135 73;          /* #1b8749 */
   --warning: 180 83 9;           /* #b45309 */
   --danger: 201 42 46;           /* #c92a2e */

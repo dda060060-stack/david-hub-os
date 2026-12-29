@@ -240,7 +240,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
             <button
               type="button"
               onClick={() => navigate('focus')}
-              className="hidden h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-fg-strong px-3.5 text-[13px] font-medium text-ink transition-opacity duration-200 hover:opacity-90 sm:inline-flex"
+              className="hub-btn-blue hidden h-9 shrink-0 whitespace-nowrap px-4 py-0 text-[13px] sm:inline-flex"
             >
               {isRunning ? formatted : 'Session Focus'}
             </button>
