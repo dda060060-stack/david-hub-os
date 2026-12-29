@@ -517,7 +517,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         maxWidthClass="max-w-md"
       >
         <p className="text-sm leading-relaxed text-fg-muted">
-          Vos cours, évaluations, carnets NotebookLM, tâches CGE, habitudes et entrées de journal
+          Vos cours, évaluations, carnets NotebookLM, tâches de projet, habitudes et entrées de journal
           actuels seront remplacés par le jeu de démonstration.
         </p>
         <div className="mt-6 flex flex-wrap justify-end gap-2">

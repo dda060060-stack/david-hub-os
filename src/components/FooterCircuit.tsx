@@ -1,105 +1,107 @@
 import React from 'react';
+import { BrandLogoAnimated } from './BrandLogoAnimated';
+import { RevealOnScroll } from './RevealOnScroll';
 
 /**
- * Monochrome animated SVG PCB circuit footer centerpiece inspired by kodafrance.com.
- * Uses pure CSS stroke-dashoffset pulses (zero neon colors, honors prefers-reduced-motion)
- * and frames the official Hub TechGenie logo-mark.png inside the central processor medallion.
+ * Full-width PCB circuit footer centerpiece inspired by kodafrance.com.
+ * ZERO frames, ZERO nested boxes around the official Hub TechGenie symbol.
+ * All SVG traces extend directly behind the central octagon so they physically
+ * connect to the logo at every viewport width (390px -> 1920px).
+ *
+ * To use the full-color official symbol instead of monochrome, change
+ * `variant="mono"` below to `variant="color"`.
  */
 export const FooterCircuit: React.FC = () => {
   return (
-    <div
-      className="relative flex h-56 w-full items-center justify-center overflow-hidden sm:h-64"
-      aria-hidden="true"
-    >
-      <svg
-        viewBox="0 0 1200 280"
-        fill="none"
-        preserveAspectRatio="xMidYMid slice"
-        className="h-full w-full text-fg"
-      >
-        {/* Base orthogonal & 45-degree PCB traces */}
-        <g stroke="currentColor" strokeOpacity="0.1" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-          {/* Left bus traces */}
-          <path d="M0 70 H260 L300 110 H520" />
-          <path d="M0 110 H210 L250 140 H520" />
-          <path d="M0 170 H240 L280 140 H520" />
-          <path d="M0 215 H310 L355 170 H520" />
-          <path d="M120 0 V45 L155 70" />
-          <path d="M360 280 V220 L405 180 H520" />
-
-          {/* Right bus traces */}
-          <path d="M1200 70 H940 L900 110 H680" />
-          <path d="M1200 110 H990 L950 140 H680" />
-          <path d="M1200 170 H960 L920 140 H680" />
-          <path d="M1200 215 H890 L845 170 H680" />
-          <path d="M1080 0 V45 L1045 70" />
-          <path d="M840 280 V220 L795 180 H680" />
-
-          {/* Via pads */}
-          <circle cx="260" cy="70" r="3" />
-          <circle cx="210" cy="110" r="3" />
-          <circle cx="240" cy="170" r="3" />
-          <circle cx="310" cy="215" r="3" />
-          <circle cx="120" cy="45" r="3" />
-          <circle cx="940" cy="70" r="3" />
-          <circle cx="990" cy="110" r="3" />
-          <circle cx="960" cy="170" r="3" />
-          <circle cx="890" cy="215" r="3" />
-          <circle cx="1080" cy="45" r="3" />
-        </g>
-
-        {/* Animated monochrome signal pulses flowing into the central medallion */}
-        <g
-          stroke="currentColor"
-          strokeOpacity="0.55"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="footer-circuit-pulses"
-        >
-          <path className="circuit-pulse-a" d="M0 70 H260 L300 110 H520" />
-          <path className="circuit-pulse-b" d="M0 170 H240 L280 140 H520" />
-          <path className="circuit-pulse-c" d="M0 215 H310 L355 170 H520" />
-          <path className="circuit-pulse-a" d="M1200 70 H940 L900 110 H680" />
-          <path className="circuit-pulse-b" d="M1200 170 H960 L920 140 H680" />
-          <path className="circuit-pulse-c" d="M1200 215 H890 L845 170 H680" />
-        </g>
-
-        {/* Outer central IC chip frame */}
-        <rect
-          x="520"
-          y="78"
-          width="160"
-          height="124"
-          rx="20"
-          fill="rgb(var(--surface))"
-          stroke="currentColor"
-          strokeOpacity="0.18"
-          strokeWidth="1.2"
-        />
-        <rect
-          x="530"
-          y="88"
-          width="140"
-          height="104"
-          rx="14"
+    <div className="relative flex w-full flex-col items-center justify-center overflow-hidden py-8 sm:py-10">
+      {/* PCB traces + bare central logo */}
+      <div className="relative flex h-44 w-full items-center justify-center sm:h-52">
+        <svg
+          viewBox="0 0 1200 280"
           fill="none"
-          stroke="currentColor"
-          strokeOpacity="0.08"
-          strokeWidth="1"
-        />
-      </svg>
+          preserveAspectRatio="xMidYMid slice"
+          className="h-full w-full text-fg"
+          aria-hidden="true"
+        >
+          {/* Base orthogonal & 45-degree PCB traces converging directly onto the logo center */}
+          <g
+            stroke="currentColor"
+            strokeOpacity="0.14"
+            strokeWidth="1.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {/* Left bus traces running straight to the logo edge & center */}
+            <path d="M0 64 H250 L294 108 H490 L522 140 H600" />
+            <path d="M0 108 H200 L236 140 H600" />
+            <path d="M0 172 H220 L256 140 H600" />
+            <path d="M0 218 H300 L348 170 H492 L522 140 H600" />
+            <path d="M120 0 V42 L152 64" />
+            <path d="M360 280 V222 L404 178 H504 L540 142 H600" />
 
-      {/* Central logo-mark medallion */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-line-strong bg-ink/90 p-3 shadow-[0_0_40px_rgba(255,255,255,0.06)]">
-          <img
-            src="/assets/brand/logo-mark.png"
+            {/* Right bus traces running straight to the logo edge & center */}
+            <path d="M1200 64 H950 L906 108 H710 L678 140 H600" />
+            <path d="M1200 108 H1000 L964 140 H600" />
+            <path d="M1200 172 H980 L944 140 H600" />
+            <path d="M1200 218 H900 L852 170 H708 L678 140 H600" />
+            <path d="M1080 0 V42 L1048 64" />
+            <path d="M840 280 V222 L796 178 H696 L660 142 H600" />
+
+            {/* Outer via pads */}
+            <circle cx="250" cy="64" r="3" />
+            <circle cx="200" cy="108" r="3" />
+            <circle cx="220" cy="172" r="3" />
+            <circle cx="300" cy="218" r="3" />
+            <circle cx="120" cy="42" r="3" />
+            <circle cx="950" cy="64" r="3" />
+            <circle cx="1000" cy="108" r="3" />
+            <circle cx="980" cy="172" r="3" />
+            <circle cx="900" cy="218" r="3" />
+            <circle cx="1080" cy="42" r="3" />
+
+            {/* Subtle junction dots hugging the octagon perimeter */}
+            <circle cx="522" cy="140" r="2.8" fill="currentColor" fillOpacity="0.28" />
+            <circle cx="678" cy="140" r="2.8" fill="currentColor" fillOpacity="0.28" />
+          </g>
+
+          {/* Animated signal pulses traveling from edges directly into the logo */}
+          <g
+            stroke="rgb(var(--brand-blue))"
+            strokeOpacity="0.72"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="footer-circuit-pulses"
+          >
+            <path className="circuit-pulse-a" d="M0 64 H250 L294 108 H490 L522 140 H600" />
+            <path className="circuit-pulse-b" d="M0 172 H220 L256 140 H600" />
+            <path className="circuit-pulse-c" d="M0 218 H300 L348 170 H492 L522 140 H600" />
+            <path className="circuit-pulse-a" d="M1200 64 H950 L906 108 H710 L678 140 H600" />
+            <path className="circuit-pulse-b" d="M1200 172 H980 L944 140 H600" />
+            <path className="circuit-pulse-c" d="M1200 218 H900 L852 170 H708 L678 140 H600" />
+          </g>
+        </svg>
+
+        {/* Bare official logo — zero border, zero card, zero box */}
+        <div className="pointer-events-auto absolute inset-0 flex items-center justify-center">
+          <BrandLogoAnimated
+            variant="mono"
+            pulseSync
+            className="h-24 w-24 sm:h-28 sm:w-28"
             alt="Hub TechGenie"
-            className="h-full w-full object-contain"
           />
         </div>
       </div>
+
+      {/* Animated wordmark directly underneath the bare logo */}
+      <RevealOnScroll className="mt-1 flex flex-col items-center text-center">
+        <span className="font-display footer-wordmark-shimmer text-lg font-extrabold tracking-[0.06em] sm:text-xl">
+          Hub TechGenie
+        </span>
+        <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.22em] text-fg-subtle sm:text-[11px]">
+          Électronique · Robotique · Automatisme · Électricité
+        </span>
+      </RevealOnScroll>
     </div>
   );
 };

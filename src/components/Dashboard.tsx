@@ -13,6 +13,7 @@ import { SpotlightCard } from './SpotlightCard';
 import { RevealOnScroll } from './RevealOnScroll';
 import { OFFICIAL_SOCIALS } from '../config/socials';
 import { TasksBubble } from './TasksBubble';
+import { BrandLogoAnimated } from './BrandLogoAnimated';
 import { useAnnouncements } from '../hooks/useAnnouncements';
 import { AnnouncementsHeroCarousel } from './announcements/AnnouncementsHeroCarousel';
 import { AnnouncementsRecentGrid } from './announcements/AnnouncementsRecentGrid';
@@ -64,6 +65,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [now, setNow] = useState(() => Date.now());
   const { announcements } = useAnnouncements();
   const [readingItem, setReadingItem] = useState<Announcement | null>(null);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    setParallax({ x: nx * 16, y: ny * 10 });
+  };
+
+  const resetHeroParallax = () => setParallax({ x: 0, y: 0 });
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 60000);
@@ -126,18 +138,95 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           ))}
         </div>
 
-        {/* Official Hub TechGenie Cover Visual */}
-        <div className="hero-stagger-4 group relative aspect-[16/9] max-h-[300px] w-full overflow-hidden rounded-2xl border border-line bg-ink">
-          <img
-            src="/assets/hero/hero-cover.webp"
-            alt="Hub TechGenie — Électronique, Robotique, Automatisme, Électricité"
-            className="h-full w-full object-cover object-center transition-transform duration-700 ease-koda-out group-hover:scale-[1.02]"
-          />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-black/80 via-black/25 to-transparent p-5">
-            <span className="hub-chip-solid">Hub TechGenie</span>
-            <span className="hidden font-mono text-[11px] text-white/75 sm:inline">
-              Électronique · Robotique · Automatisme · Électricité
-            </span>
+        {/* Official Hub TechGenie Animated HTML/SVG Hero Banner */}
+        <div
+          onPointerMove={handleHeroPointerMove}
+          onPointerLeave={resetHeroParallax}
+          className="hero-stagger-4 hero-banner-bg relative flex min-h-[210px] w-full items-center overflow-hidden rounded-2xl border border-line px-6 py-8 sm:min-h-[250px] sm:px-10 lg:max-h-[290px] lg:px-14"
+        >
+          {/* Subtle top dual-brand accent hairline (blue + orange signature) */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[2.5px]">
+            <div className="h-full w-2/3 bg-[#0EA5E9]" />
+            <div className="h-full w-1/3 bg-[#F97316]" />
+          </div>
+
+          {/* Fine blueprint grid overlay */}
+          <div className="hero-banner-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+
+          {/* Subtle ambient vector circuit traces */}
+          <svg
+            viewBox="0 0 1200 320"
+            fill="none"
+            preserveAspectRatio="xMidYMid slice"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            aria-hidden="true"
+          >
+            <g stroke="#0EA5E9" strokeOpacity="0.22" strokeWidth="1.2">
+              <path d="M0 78 H110 L146 114 H206" />
+              <circle cx="210" cy="114" r="3" />
+              <path d="M1200 242 H1040 L1004 206 H940" />
+              <circle cx="936" cy="206" r="3" />
+            </g>
+            <g stroke="#F97316" strokeOpacity="0.22" strokeWidth="1.2">
+              <path d="M1200 62 H1010 L974 98 H914" />
+              <circle cx="910" cy="98" r="3" />
+              <path d="M0 258 H160 L196 222 H260" />
+              <circle cx="264" cy="222" r="3" />
+            </g>
+          </svg>
+
+          {/* Subtle breathing watermark on the right (desktop micro-parallax) */}
+          <div
+            className="pointer-events-none absolute -right-10 top-1/2 hidden -translate-y-1/2 md:block"
+            style={{
+              transform: `translate3d(${parallax.x}px, calc(-50% + ${parallax.y}px), 0)`,
+              transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            aria-hidden="true"
+          >
+            <img
+              src="/assets/brand/logo-mark.png"
+              alt=""
+              className="hero-watermark-breathe h-60 w-60 object-contain lg:h-72 lg:w-72"
+            />
+          </div>
+
+          {/* Foreground brand lockup */}
+          <div className="relative z-10 flex w-full flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left">
+            <BrandLogoAnimated
+              variant="color"
+              className="h-24 w-24 shrink-0 sm:h-28 sm:w-28 lg:h-32 lg:w-32"
+              alt="Logo officiel Hub TechGenie"
+            />
+
+            {/* Vertical animated divider with blue & orange terminal dots */}
+            <div className="relative hidden h-24 w-4 shrink-0 items-center justify-center sm:flex">
+              <span className="hero-divider-line block h-full w-[1.5px] bg-white/35" />
+              <span className="absolute top-0 h-2 w-2 rounded-full bg-[#0EA5E9]" />
+              <span className="absolute bottom-0 h-2 w-2 rounded-full bg-[#F97316]" />
+            </div>
+
+            {/* Staggered typography lockup */}
+            <div className="min-w-0">
+              <div className="font-display flex flex-wrap items-baseline justify-center text-[clamp(2rem,4.5vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em] sm:justify-start">
+                <span className="hero-word-1 hero-title-shimmer">Hub</span>
+                <span className="hero-word-2 ml-[0.22em] text-[#0EA5E9]">Tech</span>
+                <span className="hero-word-3 hero-title-shimmer">Genie</span>
+              </div>
+
+              {/* Dual accent bars */}
+              <div className="mt-3 flex items-center justify-center gap-2 sm:justify-start">
+                <span className="hero-dash-orange h-[3px] w-14 rounded-full bg-[#F97316]" />
+                <span className="hero-dash-blue h-[3px] w-8 rounded-full bg-[#0EA5E9]" />
+              </div>
+
+              <p className="hero-sub-1 mt-3 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-white/90 sm:text-xs">
+                Électronique • Robotique • Automatisme • Électricité
+              </p>
+              <p className="hero-sub-2 mt-1.5 text-xs text-white/60 sm:text-sm">
+                Ingénierie, Prototypage &amp; Systèmes Intelligents
+              </p>
+            </div>
           </div>
         </div>
       </section>

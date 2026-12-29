@@ -492,7 +492,7 @@ export const CgeModule: React.FC = () => {
       <Modal
         open={taskModalOpen}
         onClose={() => setTaskModalOpen(false)}
-        title={editingTask ? 'Modifier la tâche CGE' : 'Nouvelle tâche CGE'}
+        title={editingTask ? 'Modifier la tâche' : 'Nouvelle tâche'}
       >
         <form onSubmit={handleSaveTask} className="space-y-4">
           <div>
@@ -513,7 +513,7 @@ export const CgeModule: React.FC = () => {
                 onChange={(e) => setTaskForm({ ...taskForm, projectId: e.target.value })}
                 className="hub-select"
               >
-                <option value="">CGE Général</option>
+                <option value="">Général (Projet Génie Électrique)</option>
                 {data.cgeProjects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title}
@@ -583,7 +583,7 @@ export const CgeModule: React.FC = () => {
       <Modal
         open={projectModalOpen}
         onClose={() => setProjectModalOpen(false)}
-        title={editingProject ? 'Modifier le projet CGE' : 'Nouveau projet CGE'}
+        title={editingProject ? 'Modifier le projet' : 'Nouveau projet'}
       >
         <form onSubmit={handleSaveProject} className="space-y-4">
           <div>
@@ -684,7 +684,7 @@ export const CgeModule: React.FC = () => {
               required
               value={meetingForm.title}
               onChange={(e) => setMeetingForm({ ...meetingForm, title: e.target.value })}
-              placeholder="Ex : Point hebdomadaire Bureau CGE"
+              placeholder="Ex : Point hebdomadaire d'équipe"
               className="hub-input"
             />
           </div>
