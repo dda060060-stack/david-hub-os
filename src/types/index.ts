@@ -121,6 +121,7 @@ export interface Announcement {
   content: string;
   category: AnnouncementCategory;
   linkUrl?: string;
+  thumbnailUrl?: string;
   pinned?: boolean;
   authorName: string;
   createdAt?: string | { toDate: () => Date };

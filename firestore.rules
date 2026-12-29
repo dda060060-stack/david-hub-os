@@ -32,6 +32,7 @@ rules_version = '2';
 //   - content: string (required, 1..4000 chars) - announcement body
 //   - category: string (required, one of ["Info", "Mise à jour", "Cours", "Événement"])
 //   - linkUrl: string (optional, "" or starts with "https://", max 500 chars)
+//   - thumbnailUrl: string (optional, "", "https://..." <= 1000 chars, or base64 image data URL <= 350000 chars)
 //   - pinned: bool (optional) - whether pinned at top
 //   - authorName: string (required, 1..80 chars) - display name of author
 //   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
@@ -193,6 +194,7 @@ service cloud.firestore {
           'content',
           'category',
           'linkUrl',
+          'thumbnailUrl',
           'pinned',
           'authorName',
           'createdAt',
@@ -210,6 +212,13 @@ service cloud.firestore {
           doc.linkUrl is string &&
           doc.linkUrl.size() <= 500 &&
           (doc.linkUrl == '' || doc.linkUrl.matches('^https://.+'))
+        )) &&
+        (!('thumbnailUrl' in doc) || (
+          doc.thumbnailUrl is string && (
+            doc.thumbnailUrl == '' ||
+            (doc.thumbnailUrl.size() <= 1000 && doc.thumbnailUrl.matches('^https://.+')) ||
+            (doc.thumbnailUrl.size() <= 350000 && doc.thumbnailUrl.matches('^data:image/(webp|jpeg|png);base64,.+'))
+          )
         )) &&
         (!('pinned' in doc) || doc.pinned is bool) &&
         doc.authorName is string &&
