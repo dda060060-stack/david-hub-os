@@ -22,6 +22,9 @@ const NotebookModule = lazy(() =>
 const CgeModule = lazy(() =>
   import('./components/CgeModule').then((m) => ({ default: m.CgeModule }))
 );
+const SyncModule = lazy(() =>
+  import('./components/SyncModule').then((m) => ({ default: m.SyncModule }))
+);
 const FocusModule = lazy(() =>
   import('./components/FocusModule').then((m) => ({ default: m.FocusModule }))
 );
@@ -39,11 +42,31 @@ const TabFallback: React.FC = () => (
 );
 
 const AppShell: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const initialSyncCode =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('sync')?.trim().toUpperCase() || null
+      : null;
+
+  const [activeTab, setActiveTab] = useState<TabId>(() =>
+    initialSyncCode ? 'sync' : 'dashboard'
+  );
+  const [syncRoomCode, setSyncRoomCode] = useState<string | null>(initialSyncCode);
+
+  const handleTabChange = (tab: TabId) => {
+    setActiveTab(tab);
+    if (tab !== 'sync' && typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('sync')) {
+        url.searchParams.delete('sync');
+        window.history.replaceState({}, '', url.toString());
+      }
+      setSyncRoomCode(null);
+    }
+  };
 
   return (
-    <Layout activeTab={activeTab} onTabChange={setActiveTab}>
-      {activeTab === 'dashboard' && <Dashboard onNavigate={setActiveTab} />}
+    <Layout activeTab={activeTab} onTabChange={handleTabChange}>
+      {activeTab === 'dashboard' && <Dashboard onNavigate={handleTabChange} />}
       {activeTab !== 'dashboard' && (
         <Suspense fallback={<TabFallback />}>
           {activeTab === 'academic' && <AcademicModule />}
@@ -51,6 +74,9 @@ const AppShell: React.FC = () => {
           {activeTab === 'announcements' && <AnnouncementsModule />}
           {activeTab === 'notebook' && <NotebookModule />}
           {activeTab === 'cge' && <CgeModule />}
+          {activeTab === 'sync' && (
+            <SyncModule initialRoomCode={syncRoomCode} onRoomCodeChange={setSyncRoomCode} />
+          )}
           {activeTab === 'focus' && <FocusModule />}
         </Suspense>
       )}

@@ -36,6 +36,7 @@ const NAV_ITEMS: { id: TabId; label: string }[] = [
   { id: 'academic', label: 'Académique' },
   { id: 'resources', label: 'Ressources' },
   { id: 'announcements', label: 'Annonces' },
+  { id: 'sync', label: 'Sync' },
   { id: 'notebook', label: 'Mon lien' },
   { id: 'cge', label: 'CGE' },
   { id: 'focus', label: 'Focus' },

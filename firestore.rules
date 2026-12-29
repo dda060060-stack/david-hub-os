@@ -49,6 +49,30 @@ rules_version = '2';
 //   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
 //   - updatedAt: timestamp | string (optional, ISO 8601 if string)
 //
+// Collection: meetings (Sync-Rencontre)
+// Document ID: {code} (uppercase alphanumeric + hyphens, 3..16 chars)
+// Fields:
+//   - code: string (required, immutable, must equal {code}, 3..16 chars, ^[A-Z0-9-]+$)
+//   - title: string (required, 3..100 chars) - meeting title
+//   - type: string (required, one of ["week", "recurring"]) - schedule type
+//   - weekStart: string (optional, YYYY-MM-DD for "week", "" or YYYY-MM-DD for "recurring")
+//   - durationHours: int (required, one of [1, 2, 3]) - slot duration in hours
+//   - startHour: int (required, 0..22) - daily window start hour
+//   - endHour: int (required, 1..23, > startHour) - daily window end hour
+//   - validatedSlot: null | map ({dayIndex: 0..6, startHour: 0..22, durationHours: 1|2|3})
+//   - creatorUid: string (required, immutable, must equal request.auth.uid on create, 1..128 chars)
+//   - creatorName: string (required, 1..80 chars) - display name of creator
+//   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
+//
+// Subcollection: meetings/{code}/participants (Sync-Rencontre)
+// Document ID: {participantId}
+// Fields:
+//   - name: string (required, 2..50 chars) - participant display name
+//   - affiliation: string (optional, max 80 chars) - participant organization/class
+//   - mode: string (required, one of ["manual", "academic", "ai"]) - entry mode
+//   - freeSlots: list (required, max 112 items) - available time slots
+//   - updatedAt: timestamp | string (required, ISO 8601 if string)
+//
 // All other collections and subcollections are denied by default.
 // ===============================================================
 
@@ -71,6 +95,11 @@ service cloud.firestore {
 
     // Check if the request is from the designated announcements admin
     function isAnnouncementAdmin() {
+      return request.auth != null && request.auth.token.email == "dda060060@gmail.com";
+    }
+
+    // Check if the request is from the designated admin
+    function isAdmin() {
       return request.auth != null && request.auth.token.email == "dda060060@gmail.com";
     }
 
@@ -228,6 +257,92 @@ service cloud.firestore {
         (!('updatedAt' in doc) || isValidDateValue(doc.updatedAt));
     }
 
+    function isValidMeeting(doc) {
+      return hasRequiredFields([
+          'code',
+          'title',
+          'type',
+          'durationHours',
+          'startHour',
+          'endHour',
+          'validatedSlot',
+          'creatorUid',
+          'creatorName',
+          'createdAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'code',
+          'title',
+          'type',
+          'weekStart',
+          'durationHours',
+          'startHour',
+          'endHour',
+          'validatedSlot',
+          'creatorUid',
+          'creatorName',
+          'createdAt'
+        ]) &&
+        doc.code is string &&
+        doc.code.size() >= 3 &&
+        doc.code.size() <= 16 &&
+        doc.code.matches('^[A-Z0-9-]+$') &&
+        doc.title is string &&
+        doc.title.size() >= 3 &&
+        doc.title.size() <= 100 &&
+        doc.type is string &&
+        doc.type in ['week', 'recurring'] &&
+        (!('weekStart' in doc) || (
+          doc.weekStart is string && (
+            (doc.type == 'week' && doc.weekStart.matches('^\\d{4}-\\d{2}-\\d{2}$')) ||
+            (doc.type == 'recurring' && (doc.weekStart == '' || doc.weekStart.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+          )
+        )) &&
+        doc.durationHours is int &&
+        doc.durationHours in [1, 2, 3] &&
+        doc.startHour is int &&
+        doc.startHour >= 0 &&
+        doc.startHour <= 22 &&
+        doc.endHour is int &&
+        doc.endHour >= 1 &&
+        doc.endHour <= 23 &&
+        doc.endHour > doc.startHour &&
+        (doc.validatedSlot == null || (
+          doc.validatedSlot is map &&
+          doc.validatedSlot.keys().hasAll(['dayIndex', 'startHour', 'durationHours']) &&
+          doc.validatedSlot.keys().hasOnly(['dayIndex', 'startHour', 'durationHours']) &&
+          doc.validatedSlot.dayIndex is int &&
+          doc.validatedSlot.dayIndex >= 0 &&
+          doc.validatedSlot.dayIndex <= 6 &&
+          doc.validatedSlot.startHour is int &&
+          doc.validatedSlot.startHour >= 0 &&
+          doc.validatedSlot.startHour <= 22 &&
+          doc.validatedSlot.durationHours is int &&
+          doc.validatedSlot.durationHours in [1, 2, 3]
+        )) &&
+        doc.creatorUid is string &&
+        doc.creatorUid.size() > 0 &&
+        doc.creatorUid.size() <= 128 &&
+        doc.creatorName is string &&
+        doc.creatorName.size() >= 1 &&
+        doc.creatorName.size() <= 80 &&
+        isValidDateValue(doc.createdAt);
+    }
+
+    function isValidParticipant(doc) {
+      return hasRequiredFields(['name', 'mode', 'freeSlots', 'updatedAt']) &&
+        hasOnlyAllowedFields(['name', 'affiliation', 'mode', 'freeSlots', 'updatedAt']) &&
+        doc.name is string &&
+        doc.name.size() >= 2 &&
+        doc.name.size() <= 50 &&
+        (!('affiliation' in doc) || (doc.affiliation is string && doc.affiliation.size() <= 80)) &&
+        doc.mode is string &&
+        doc.mode in ['manual', 'academic', 'ai'] &&
+        doc.freeSlots is list &&
+        doc.freeSlots.size() <= 112 &&
+        isValidDateValue(doc.updatedAt);
+    }
+
     // ===============================================================
     // Rules
     // ===============================================================
@@ -278,6 +393,32 @@ service cloud.firestore {
         && isValidResource(request.resource.data)
         && areImmutableFieldsUnchanged(['createdAt']);
       allow delete: if isAnnouncementAdmin();
+    }
+
+    // Sync-Rencontre meetings collection: public read, authenticated create, creator/admin update & delete
+    match /meetings/{code} {
+      allow read: if true;
+      allow create: if isAuthenticated()
+        && isValidMeeting(request.resource.data)
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.code == code;
+      allow update: if isAuthenticated()
+        && (resource.data.creatorUid == request.auth.uid || isAdmin())
+        && isValidMeeting(request.resource.data)
+        && areImmutableFieldsUnchanged(['code', 'creatorUid', 'createdAt']);
+      allow delete: if isAuthenticated()
+        && (resource.data.creatorUid == request.auth.uid || isAdmin());
+
+      // Sync-Rencontre participants subcollection: public read, open create/update for existing meetings
+      match /participants/{participantId} {
+        allow read: if true;
+        allow create, update: if exists(/databases/$(database)/documents/meetings/$(code))
+          && isValidParticipant(request.resource.data);
+        allow delete: if isAuthenticated()
+          && (isAdmin()
+            || request.auth.uid == participantId
+            || get(/databases/$(database)/documents/meetings/$(code)).data.creatorUid == request.auth.uid);
+      }
     }
 
     // Default deny all other collections and documents

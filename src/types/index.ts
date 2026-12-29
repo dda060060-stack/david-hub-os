@@ -5,6 +5,7 @@ export type TabId =
   | 'announcements'
   | 'notebook'
   | 'cge'
+  | 'sync'
   | 'focus';
 
 export type DayOfWeek = 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi';
@@ -162,6 +163,52 @@ export interface HubData {
   journalEntries: JournalEntry[];
   personalLinks?: PersonalLinks;
   updatedAt: string;
+}
+
+export type MeetingType = 'week' | 'recurring';
+
+export type MeetingDurationHours = 1 | 2 | 3;
+
+export interface MeetingValidatedSlot {
+  dayIndex: number; // 0 = Lundi .. 6 = Dimanche
+  startHour: number; // 7 .. 21
+  durationHours: number; // 1 | 2 | 3
+}
+
+export interface Meeting {
+  code: string;
+  title: string;
+  type: MeetingType;
+  weekStart?: string; // YYYY-MM-DD (required when type === 'week')
+  durationHours: MeetingDurationHours;
+  startHour: number; // 7
+  endHour: number; // 22
+  validatedSlot: MeetingValidatedSlot | null;
+  creatorUid: string;
+  creatorName: string;
+  createdAt?: string | { toDate: () => Date };
+}
+
+export type ParticipantMode = 'manual' | 'academic' | 'ai';
+
+export interface MeetingParticipant {
+  id: string;
+  name: string;
+  affiliation?: string;
+  mode: ParticipantMode;
+  freeSlots: string[]; // "dayIndex-hour" e.g. "5-14"
+  updatedAt?: string | { toDate: () => Date };
+}
+
+export interface CommonSlotCandidate {
+  dayIndex: number;
+  startHour: number;
+  durationHours: number;
+  availableCount: number;
+  totalParticipants: number;
+  ratio: number; // 0..100
+  availableNames: string[];
+  unavailableNames: string[];
 }
 
 export type SyncMode = 'local' | 'cloud-signed-out' | 'cloud-syncing' | 'cloud-synced' | 'cloud-error';

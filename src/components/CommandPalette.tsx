@@ -12,6 +12,7 @@ import {
   Search,
   Sun,
   Timer,
+  Users,
   X,
 } from 'lucide-react';
 import { TabId } from '../types';
@@ -68,6 +69,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       { id: 'nav-acad', group: 'Navigation', title: 'Académique', subtitle: 'Emploi du temps & Évaluations', icon: CalendarClock, action: go('academic') },
       { id: 'nav-res', group: 'Navigation', title: 'Ressources', subtitle: 'PDF, projets, vidéos & schémas', icon: FolderOpen, action: go('resources') },
       { id: 'nav-ann', group: 'Navigation', title: 'Annonces', subtitle: 'Actualités en temps réel', icon: Megaphone, action: go('announcements') },
+      { id: 'nav-sync', group: 'Navigation', title: 'Sync-Rencontre', subtitle: 'Dates communes inter-filières', icon: Users, action: go('sync') },
       { id: 'nav-nb', group: 'Navigation', title: 'Mon lien', subtitle: 'Espace lien personnel', icon: BookOpenCheck, action: go('notebook') },
       { id: 'nav-cge', group: 'Navigation', title: 'CGE – U-AUBEN', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
       { id: 'nav-focus', group: 'Navigation', title: 'Focus & Routine', subtitle: 'Minuteur Pomodoro, habitudes & journal', icon: Timer, action: go('focus') },
