@@ -138,7 +138,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher une ressource, une tâche ou un raccourci…"
+            placeholder="Rechercher une ressource, une annonce ou un raccourci…"
             className="h-14 w-full bg-transparent pl-13 pr-12 text-base text-fg placeholder:text-fg-subtle outline-none"
             style={{ paddingLeft: '3.25rem' }}
           />

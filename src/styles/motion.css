@@ -472,6 +472,17 @@ button:hover .theme-icon-spin {
   animation: textShimmer 7.5s linear infinite;
 }
 
+@keyframes footerWordmarkTrack {
+  from {
+    letter-spacing: 0.22em;
+    opacity: 0;
+  }
+  to {
+    letter-spacing: 0.06em;
+    opacity: 1;
+  }
+}
+
 .footer-wordmark-shimmer {
   background: linear-gradient(
     110deg,
@@ -483,7 +494,9 @@ button:hover .theme-icon-spin {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: textShimmer 6.5s linear infinite;
+  animation:
+    footerWordmarkTrack 0.75s var(--ease-out) both,
+    textShimmer 6.5s linear infinite;
 }
 
 .hero-watermark-breathe {
