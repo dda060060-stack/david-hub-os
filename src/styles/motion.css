@@ -306,28 +306,28 @@ button:hover .theme-icon-spin {
     transform: scale(1) translate3d(0, 0, 0);
   }
   100% {
-    transform: scale(1.06) translate3d(-1.2%, -0.8%, 0);
+    transform: scale(1.05) translate3d(-0.8%, -0.5%, 0);
   }
 }
 
 .animate-kenburns {
-  animation: kenburns-slow 11s ease-out infinite alternate;
+  animation: kenburns-slow 12s ease-out infinite alternate;
   will-change: transform;
 }
 
 @keyframes hero-text-in {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
-  to {
+  100% {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
 .animate-hero-text-in {
-  animation: hero-text-in 0.45s var(--ease-out) both;
+  animation: hero-text-in 0.35s var(--ease-out) forwards;
 }
 
 @keyframes marquee-x {
