@@ -511,13 +511,10 @@ export const AnnouncementsModule: React.FC = () => {
             )}
           </section>
 
-          {/* D. Compact Continuous Marquee Gallery "En images" */}
+          {/* D. Showcase Marquee Gallery "En images" */}
           {items.filter((i) => Boolean(resolveThumbnailSrc(i.thumbnailUrl))).length >= 2 && (
-            <section className="space-y-3 overflow-hidden pt-1">
-              <h2 className="font-display text-lg font-bold tracking-tight text-fg-strong">
-                En images
-              </h2>
-              <AnnouncementsMarquee items={items} onRead={setReadingItem} />
+            <section className="overflow-hidden pt-1">
+              <AnnouncementsMarquee items={items} variant="showcase" onRead={setReadingItem} />
             </section>
           )}
         </>

@@ -332,22 +332,119 @@ button:hover .theme-icon-spin {
 
 @keyframes marquee-x {
   from {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee-x-reverse {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes marquee-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
   }
 }
 
 .animate-marquee-x {
   display: flex;
   width: max-content;
-  animation: marquee-x 35s linear infinite;
+  animation: marquee-x 28s linear infinite;
   will-change: transform;
 }
 
-.animate-marquee-x:hover {
+.animate-marquee-x-reverse {
+  display: flex;
+  width: max-content;
+  animation: marquee-x-reverse 36s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-x:hover,
+.animate-marquee-x-reverse:hover,
+.group\/marquee:hover .animate-marquee-x,
+.group\/marquee:hover .animate-marquee-x-reverse {
   animation-play-state: paused;
+}
+
+.animate-marquee-bob {
+  animation: marquee-bob 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Cinematic lateral edge fade for infinite marquee */
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 9%,
+    black 91%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 9%,
+    black 91%,
+    transparent 100%
+  );
+}
+
+/* Subtle diagonal sheen sweep on card hover */
+.card-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.7s var(--ease-out);
+}
+
+.card-sheen:hover::after {
+  transform: translateX(120%);
+}
+
+/* Thin subtle scrollbar inside modals */
+.modal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line-rgb) / 0.22) transparent;
+}
+.modal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.modal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.modal-scroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--line-rgb) / 0.22);
+  border-radius: 9999px;
+}
+.modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--line-rgb) / 0.35);
 }
 
 @keyframes date-flip-in {
@@ -368,7 +465,9 @@ button:hover .theme-icon-spin {
 /* Honor prefers-reduced-motion globally */
 @media (prefers-reduced-motion: reduce) {
   .animate-kenburns,
-  .animate-marquee-x {
+  .animate-marquee-x,
+  .animate-marquee-x-reverse,
+  .animate-marquee-bob {
     animation: none !important;
   }
   .tasks-bubble-ripple::before {

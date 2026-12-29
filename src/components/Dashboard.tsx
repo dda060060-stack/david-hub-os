@@ -175,7 +175,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
             <AnnouncementsMarquee
               items={announcements}
-              thin
+              variant="compact"
               onRead={setReadingItem}
             />
           </section>

@@ -18,8 +18,14 @@ export const AnnouncementsRecentGrid: React.FC<AnnouncementsRecentGridProps> = (
 
   if (variant === 'row') {
     const rowItems = items.slice(0, 3);
+    const gridColsClass =
+      rowItems.length === 1
+        ? 'grid-cols-1'
+        : rowItems.length === 2
+          ? 'grid-cols-1 md:grid-cols-2'
+          : 'grid-cols-1 md:grid-cols-3';
     return (
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className={`grid gap-3 ${gridColsClass}`}>
         {rowItems.map((item) => (
           <button
             key={item.id}
