@@ -633,13 +633,38 @@ export const ResourcesModule: React.FC = () => {
         )}
       </Modal>
 
-      {/* Admin Create / Edit Resource Modal */}
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Modifier la ressource' : 'Ajouter une ressource'}
-        subtitle="Visible publiquement dans la bibliothèque."
-      >
+      {/* Admin Create / Edit Resource Modal (NotebookLM-inspired clean monochrome card) */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) setModalOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={editing ? 'Modifier la ressource' : 'Ajouter une ressource'}
+            className="relative max-h-[90vh] w-full max-w-[680px] overflow-y-auto rounded-[24px] border border-black/10 bg-[#FBF9F5] p-6 shadow-2xl animate-slide-up dark:border-white/10 dark:bg-[#161618] sm:p-8"
+          >
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="absolute right-4 top-4 rounded-full p-2 text-fg-muted transition-colors hover:bg-black/[0.06] hover:text-fg-strong dark:hover:bg-white/[0.08]"
+              aria-label="Fermer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="mb-6 space-y-1 text-center">
+              <h3 className="font-display text-xl font-medium tracking-tight text-fg-strong sm:text-2xl">
+                {editing ? 'Modifier la ressource' : 'Ajouter une ressource'}
+              </h3>
+              <p className="text-xs text-fg-muted">
+                Visible publiquement dans la bibliothèque.
+              </p>
+            </div>
+
         <form onSubmit={handleSave} className="space-y-4">
           <div>
             <label className="hub-label">Titre *</label>
@@ -705,20 +730,20 @@ export const ResourcesModule: React.FC = () => {
           </div>
 
           {/* Dual-mode Thumbnail Selector (Upload compressed WebP OR Link URL) */}
-          <div className="space-y-3 rounded-xl border border-line bg-surface-deep/50 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-3 rounded-2xl border border-line bg-black/[0.02] p-4 dark:bg-white/[0.02]">
+            <div className="flex flex-col items-center gap-2.5 text-center">
               <span className="hub-label mb-0">Miniature (optionnelle)</span>
-              <div className="inline-flex rounded-full border border-line bg-ink-raised p-0.5">
+              <div className="flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setThumbMode('upload');
                     setThumbError(null);
                   }}
-                  className={`rounded-full px-3 py-1 font-mono text-[10px] font-medium transition-colors ${
+                  className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
                     thumbMode === 'upload'
-                      ? 'bg-fg-strong text-ink'
-                      : 'text-fg-muted hover:text-fg-strong'
+                      ? 'border-fg-strong bg-fg-strong text-ink'
+                      : 'border-black/12 bg-black/[0.04] text-fg-muted hover:bg-black/[0.09] hover:text-fg-strong dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]'
                   }`}
                 >
                   Importer une image
@@ -729,10 +754,10 @@ export const ResourcesModule: React.FC = () => {
                     setThumbMode('url');
                     setThumbError(null);
                   }}
-                  className={`rounded-full px-3 py-1 font-mono text-[10px] font-medium transition-colors ${
+                  className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
                     thumbMode === 'url'
-                      ? 'bg-fg-strong text-ink'
-                      : 'text-fg-muted hover:text-fg-strong'
+                      ? 'border-fg-strong bg-fg-strong text-ink'
+                      : 'border-black/12 bg-black/[0.04] text-fg-muted hover:bg-black/[0.09] hover:text-fg-strong dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]'
                   }`}
                 >
                   Lien URL
@@ -837,7 +862,9 @@ export const ResourcesModule: React.FC = () => {
             </button>
           </div>
         </form>
-      </Modal>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

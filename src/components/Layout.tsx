@@ -116,22 +116,22 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         </Suspense>
       )}
 
-      {/* EXACT kodafrance.com Fixed 73px Header */}
+      {/* Fixed 73px Header */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-ink/75 backdrop-blur-md select-none">
-        <div className="shell flex h-[var(--header-h)] items-center justify-between gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
-          {/* Left: Logo + Search Ctrl K */}
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="shell flex h-[var(--header-h)] items-center justify-between gap-2 xl:gap-4">
+          {/* Left: Logo + Compact Search Ctrl K */}
+          <div className="flex shrink-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => navigate('dashboard')}
-              className="flex shrink-0 items-center gap-2.5 rounded-full focus-visible:outline-offset-4"
+              className="flex shrink-0 items-center gap-2 rounded-full focus-visible:outline-offset-4"
               aria-label="Accueil Hub TechGenie"
             >
               {theme === 'light' ? (
                 <img
                   src="/assets/brand/logo-horizontal.png"
                   alt="Hub TechGenie"
-                  className="hidden h-8 w-auto object-contain sm:block"
+                  className="hidden h-7 w-auto object-contain 2xl:block"
                 />
               ) : (
                 <img
@@ -144,11 +144,11 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                 <img
                   src="/assets/brand/logo-mark.png"
                   alt="Hub TechGenie"
-                  className="h-8 w-8 object-contain sm:hidden"
+                  className="h-8 w-8 object-contain 2xl:hidden"
                 />
               )}
               {theme === 'dark' && (
-                <span className="font-display hidden whitespace-nowrap text-sm font-extrabold tracking-tight text-fg-strong xl:inline">
+                <span className="font-display hidden whitespace-nowrap text-sm font-extrabold tracking-tight text-fg-strong 2xl:inline">
                   Hub TechGenie
                 </span>
               )}
@@ -158,10 +158,11 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-keyshortcuts="Meta+K Control+K"
-              className="hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-fg/[0.03] px-2.5 text-xs text-fg-muted transition-colors duration-200 hover:border-line-strong hover:text-fg-strong md:inline-flex"
+              aria-label="Rechercher (Ctrl K)"
+              className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-fg/[0.03] px-2.5 text-xs text-fg-muted transition-colors duration-200 hover:border-line-strong hover:text-fg-strong md:inline-flex"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden xl:inline">Rechercher</span>
+              <span className="hidden 2xl:inline">Rechercher</span>
               <kbd className="whitespace-nowrap rounded-full border border-line px-1.5 py-0.5 font-mono text-[10px] leading-none text-fg-subtle">
                 Ctrl K
               </kbd>
@@ -171,7 +172,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
           {/* Center: Pill Navigation (Desktop) */}
           <nav
             aria-label="Navigation principale"
-            className="hidden items-center justify-center gap-1 lg:flex"
+            className="hidden min-w-0 items-center justify-center gap-0.5 xl:gap-1 lg:flex"
           >
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
@@ -180,7 +181,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
-                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] transition-colors duration-200 ${
+                  className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] transition-colors duration-200 xl:px-3 ${
                     active
                       ? 'bg-fg/10 font-medium text-fg-strong'
                       : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg-strong'
@@ -197,8 +198,8 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
             })}
           </nav>
 
-          {/* Right: Utility Icons + Unique Brand CTA */}
-          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+          {/* Right: Utility Icons + Monochrome Focus CTA */}
+          <div className="flex shrink-0 items-center justify-end gap-1.5">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -240,7 +241,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
             <button
               type="button"
               onClick={() => navigate('focus')}
-              className="hub-btn-brand hidden h-10 px-4 py-0 text-sm sm:inline-flex"
+              className="hidden h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-fg-strong px-3.5 text-[13px] font-medium text-ink transition-opacity duration-200 hover:opacity-90 sm:inline-flex"
             >
               {isRunning ? formatted : 'Session Focus'}
             </button>

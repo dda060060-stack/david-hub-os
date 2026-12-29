@@ -197,6 +197,21 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   const [aiDetectedSlots, setAiDetectedSlots] = useState<DetectedBusySlot[] | null>(null);
   const aiFileInputRef = useRef<HTMLInputElement>(null);
 
+  // Close import modal on Escape & lock body scroll
+  useEffect(() => {
+    if (!aiPanelOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAiPanelOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [aiPanelOpen]);
+
   // Keep synced with URL deep-link changes
   useEffect(() => {
     if (initialRoomCode) {
@@ -603,6 +618,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       setSaveMessage(
         `${busySlots.length} créneau${busySlots.length > 1 ? 'x' : ''} de cours détecté${busySlots.length > 1 ? 's' : ''}. Vérifiez la grille avant d'enregistrer.`
       );
+      setAiPanelOpen(false);
     } catch (err) {
       setAiError(
         err instanceof Error
@@ -1028,228 +1044,91 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
               </div>
             </div>
 
-            {/* Mode & Quick actions */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleImportAcademic}
-                className={
-                  participantMode === 'academic'
-                    ? 'hub-chip-solid cursor-pointer px-3 py-1.5 text-xs'
-                    : 'hub-btn-secondary px-3 py-1.5 text-xs'
-                }
-              >
-                <Calendar className="h-3.5 w-3.5" />
-                Importer mon planning Académique
-              </button>
+            {/* Minimal Action Bar + Micro-legend */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAiError(null);
+                    setAiPanelOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-fg-strong px-4 py-2 text-xs font-medium text-ink transition-opacity hover:opacity-90"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Importer / Scanner
+                </button>
+                <span className="font-mono text-[11px] text-fg-subtle tabular-nums">
+                  {selectedSlots.size} h libre{selectedSlots.size > 1 ? 's' : ''}
+                </span>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setAiPanelOpen((v) => !v)}
-                className={
-                  aiPanelOpen || participantMode === 'ai'
-                    ? 'hub-chip-solid cursor-pointer px-3 py-1.5 text-xs'
-                    : 'hub-btn-secondary px-3 py-1.5 text-xs'
-                }
-              >
-                <ScanLine className="h-3.5 w-3.5" />
-                Scanner un emploi du temps (IA)
-              </button>
-
-              <div className="ml-auto flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => applyShortcut('evenings')}
-                  className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
-                >
-                  Soirées (18h–21h)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyShortcut('weekend')}
-                  className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
-                >
-                  Week-end (09h–18h)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyShortcut('clear')}
-                  className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
-                >
-                  Tout effacer
-                </button>
+              <div className="flex items-center gap-3 font-mono text-[10px] text-fg-subtle">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-4 rounded border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.07] dark:bg-white/[0.03]" />
+                  Indisponible
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="flex h-3 w-4 items-center justify-center rounded border border-black/40 bg-black/[0.16] dark:border-white/45 dark:bg-white/[0.20]">
+                    <span className="h-1 w-1 rounded-full bg-fg-strong/75" />
+                  </span>
+                  Libre
+                </span>
               </div>
             </div>
 
-            {/* AI Schedule Scanner Panel (Choix B) */}
-            {aiPanelOpen && (
-              <div
-                onPaste={handlePasteSchedule}
-                tabIndex={0}
-                className="space-y-3 rounded-xl border border-line bg-surface-deep/80 p-4 outline-none focus-visible:border-line-strong"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-fg-strong">
-                      Scanner un emploi du temps (IA)
-                    </p>
-                    <p className="mt-0.5 text-xs text-fg-muted">
-                      Importez une capture d’écran, prenez une photo ou collez une image (Ctrl+V).
-                      Vos heures libres sont pré-remplies automatiquement.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAiPanelOpen(false)}
-                    className="rounded-full p-1 text-fg-subtle transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
-                    aria-label="Fermer le scanner IA"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <input
-                  ref={aiFileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void processScheduleFile(file);
-                  }}
-                />
-
-                {!aiPreviewUrl ? (
-                  <button
-                    type="button"
-                    disabled={aiScanning}
-                    onClick={() => aiFileInputRef.current?.click()}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setAiDragging(true);
-                    }}
-                    onDragLeave={() => setAiDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setAiDragging(false);
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) void processScheduleFile(file);
-                    }}
-                    className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-7 text-center transition-colors ${
-                      aiDragging
-                        ? 'border-fg-strong bg-fg/[0.06]'
-                        : 'border-line bg-surface/60 hover:border-line-strong hover:bg-fg/[0.03]'
-                    }`}
-                  >
-                    <Upload className="h-5 w-5 text-fg-subtle" />
-                    <span className="text-xs font-medium text-fg-strong">
-                      Choisir ou glisser une image (PNG, JPEG, WebP)
-                    </span>
-                    <span className="font-mono text-[10px] text-fg-subtle">
-                      Compression auto max 1400px · Compatible galerie & appareil photo
-                    </span>
-                  </button>
-                ) : (
-                  <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface/60 p-3 sm:flex-row sm:items-center">
-                    <div className="aspect-video w-full overflow-hidden rounded-lg border border-line bg-surface-deep sm:w-44 sm:shrink-0">
-                      <img
-                        src={aiPreviewUrl}
-                        alt="Aperçu de l'emploi du temps"
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-2">
-                      {aiScanning ? (
-                        <div className="flex items-center gap-2 text-xs text-fg-strong">
-                          <Loader2 className="h-4 w-4 animate-spin text-fg-muted" />
-                          <span>Analyse de l’emploi du temps…</span>
-                        </div>
-                      ) : aiDetectedSlots && aiDetectedSlots.length > 0 ? (
-                        <p className="text-xs font-medium text-fg-strong">
-                          {aiDetectedSlots.length} créneau{aiDetectedSlots.length > 1 ? 'x' : ''}{' '}
-                          de cours détecté{aiDetectedSlots.length > 1 ? 's' : ''} — vérifiez les
-                          cases sur la grille avant d’enregistrer.
-                        </p>
-                      ) : (
-                        <p className="text-xs text-fg-muted">
-                          Capture prête. Vous pouvez relancer avec une autre image.
-                        </p>
-                      )}
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          disabled={aiScanning}
-                          onClick={() => aiFileInputRef.current?.click()}
-                          className="hub-btn-secondary px-3 py-1.5 text-xs"
-                        >
-                          Changer l’image
-                        </button>
-                        <button
-                          type="button"
-                          disabled={aiScanning}
-                          onClick={resetAiScanner}
-                          className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
-                        >
-                          Annuler
-                        </button>
-                        {aiDetectedSlots && aiDetectedSlots.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={restrictToDaytime}
-                            className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
-                          >
-                            Limiter à 08h–20h
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <p className="font-mono text-[10px] text-fg-subtle">
-                  Pensez à recadrer ou masquer votre nom / matricule avant l’envoi.
-                </p>
-
-                {aiError && (
-                  <p className="rounded-lg border border-line-strong bg-fg/[0.05] px-3 py-2 text-xs text-fg-strong">
-                    {aiError}
+            {/* Post-scan discreet collapsible summary banner */}
+            {aiDetectedSlots && aiDetectedSlots.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-line bg-surface-deep/70 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-fg-strong">
+                    {aiDetectedSlots.length} créneau{aiDetectedSlots.length > 1 ? 'x' : ''} de
+                    cours détecté{aiDetectedSlots.length > 1 ? 's' : ''} — vérifiez les cases sur
+                    la grille avant d’enregistrer.
                   </p>
-                )}
-
-                {aiNotes && !aiError && (
-                  <p className="text-xs text-fg-muted">{aiNotes}</p>
-                )}
-
-                {aiDetectedSlots && aiDetectedSlots.length > 0 && (
-                  <details className="group rounded-lg border border-line bg-surface/50">
-                    <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-medium text-fg-strong">
-                      <span>
-                        Voir les {aiDetectedSlots.length} cours détectés
-                      </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-fg-subtle transition-transform group-open:rotate-180" />
-                    </summary>
-                    <ul className="max-h-48 space-y-1 overflow-y-auto border-t border-line px-3 py-2 text-xs">
-                      {aiDetectedSlots.map((slot, idx) => (
-                        <li
-                          key={`${slot.dayIndex}-${slot.startHour}-${idx}`}
-                          className="flex items-center justify-between gap-2 text-fg-muted"
-                        >
-                          <span className="truncate">{slot.label}</span>
-                          <span className="shrink-0 font-mono text-[10px] text-fg-subtle tabular-nums">
-                            {SYNC_DAYS_SHORT[slot.dayIndex]}{' '}
-                            {String(slot.startHour).padStart(2, '0')}h–
-                            {String(slot.endHour).padStart(2, '0')}h
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={restrictToDaytime}
+                      className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
+                    >
+                      Limiter à 08h–20h
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetAiScanner}
+                      className="rounded-full p-1 text-fg-subtle transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
+                      aria-label="Masquer le résumé IA"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <details className="group rounded-lg border border-line bg-surface/50">
+                  <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-1.5 text-xs text-fg-muted">
+                    <span>Voir les {aiDetectedSlots.length} cours détectés</span>
+                    <ChevronDown className="h-3.5 w-3.5 text-fg-subtle transition-transform group-open:rotate-180" />
+                  </summary>
+                  <ul className="max-h-44 space-y-1 overflow-y-auto border-t border-line px-3 py-2 text-xs">
+                    {aiDetectedSlots.map((slot, idx) => (
+                      <li
+                        key={`${slot.dayIndex}-${slot.startHour}-${idx}`}
+                        className="flex items-center justify-between gap-2 text-fg-muted"
+                      >
+                        <span className="truncate">{slot.label}</span>
+                        <span className="shrink-0 font-mono text-[10px] text-fg-subtle tabular-nums">
+                          {SYNC_DAYS_SHORT[slot.dayIndex]}{' '}
+                          {String(slot.startHour).padStart(2, '0')}h–
+                          {String(slot.endHour).padStart(2, '0')}h
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </div>
             )}
 
-            {/* Interactive Grid (Mon-Sun x 07h-22h) */}
+            {/* Interactive Grid (Mon-Sun x 07h-22h) — Softened Monochrome */}
             <div className="overflow-x-auto rounded-xl border border-line bg-surface-deep/60 p-3 select-none">
               <div className="min-w-[540px]">
                 {/* Day Headers */}
@@ -1288,12 +1167,16 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                             onPointerEnter={() => handlePointerEnterCell(d, hour)}
                             aria-label={`${dayName} ${hour}h–${hour + 1}h ${active ? 'libre' : 'indisponible'}`}
                             aria-pressed={active}
-                            className={`h-6 touch-none rounded-md border transition-colors duration-100 ${
+                            className={`flex h-6 touch-none items-center justify-center rounded-lg border transition-colors duration-100 ${
                               active
-                                ? 'border-fg-strong bg-fg-strong'
-                                : 'border-line bg-fg/[0.03] hover:border-line-strong hover:bg-fg/[0.08]'
+                                ? 'border-black/40 bg-black/[0.16] hover:bg-black/[0.22] dark:border-white/45 dark:bg-white/[0.20] dark:hover:bg-white/[0.28]'
+                                : 'border-black/[0.08] bg-black/[0.03] hover:bg-black/[0.07] dark:border-white/[0.07] dark:bg-white/[0.03] dark:hover:bg-white/[0.08]'
                             }`}
-                          />
+                          >
+                            {active && (
+                              <span className="h-1 w-1 rounded-full bg-fg-strong/70" />
+                            )}
+                          </button>
                         );
                       })}
                     </div>
@@ -1498,6 +1381,205 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
             </div>
           )}
         </section>
+
+        {/* NotebookLM-inspired Floating Import / Scanner Modal */}
+        {aiPanelOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm animate-fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !aiScanning) setAiPanelOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Importer votre emploi du temps ou vos disponibilités"
+              onPaste={handlePasteSchedule}
+              tabIndex={-1}
+              className="relative w-full max-w-[680px] rounded-[24px] border border-black/10 bg-[#FBF9F5] p-6 shadow-2xl outline-none animate-slide-up dark:border-white/10 dark:bg-[#161618] sm:p-8"
+            >
+              <button
+                type="button"
+                onClick={() => setAiPanelOpen(false)}
+                disabled={aiScanning}
+                className="absolute right-4 top-4 rounded-full p-2 text-fg-muted transition-colors hover:bg-black/[0.06] hover:text-fg-strong disabled:opacity-40 dark:hover:bg-white/[0.08]"
+                aria-label="Fermer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              <div className="space-y-6">
+                {/* 1. Centered Title & Subtitle */}
+                <div className="mx-auto max-w-md space-y-1.5 pt-1 text-center">
+                  <h3 className="font-display text-xl font-medium tracking-tight text-fg-strong sm:text-2xl">
+                    Importez votre emploi du temps ou vos dispos
+                  </h3>
+                  <p className="text-xs leading-relaxed text-fg-muted sm:text-sm">
+                    Choisissez un raccourci rapide ou déposez une capture pour pré-remplir
+                    automatiquement la grille.
+                  </p>
+                </div>
+
+                {/* 2. Centered Pill Buttons Group */}
+                <div className="flex flex-wrap justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAiError(null);
+                      aiFileInputRef.current?.click();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-fg-strong bg-fg-strong px-4 py-2 text-xs font-medium text-ink transition-opacity hover:opacity-90"
+                  >
+                    <ScanLine className="h-3.5 w-3.5" />
+                    Scanner (IA)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleImportAcademic();
+                      setAiPanelOpen(false);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-black/12 bg-black/[0.04] px-4 py-2 text-xs font-medium text-fg-strong transition-colors hover:bg-black/[0.09] dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    Planning Académique
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyShortcut('evenings');
+                      setAiPanelOpen(false);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-black/12 bg-black/[0.04] px-4 py-2 text-xs font-medium text-fg-strong transition-colors hover:bg-black/[0.09] dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]"
+                  >
+                    Soirées (18h–21h)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyShortcut('weekend');
+                      setAiPanelOpen(false);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-black/12 bg-black/[0.04] px-4 py-2 text-xs font-medium text-fg-strong transition-colors hover:bg-black/[0.09] dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]"
+                  >
+                    Week-end (09h–18h)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyShortcut('clear');
+                      resetAiScanner();
+                      setAiPanelOpen(false);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-black/12 bg-black/[0.04] px-4 py-2 text-xs font-medium text-fg-muted transition-colors hover:bg-black/[0.09] hover:text-fg-strong dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]"
+                  >
+                    Tout effacer
+                  </button>
+                </div>
+
+                {/* Hidden file input */}
+                <input
+                  ref={aiFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void processScheduleFile(file);
+                    e.target.value = '';
+                  }}
+                />
+
+                {/* 3. Large Centered Dashed Dropzone */}
+                {!aiPreviewUrl ? (
+                  <button
+                    type="button"
+                    disabled={aiScanning}
+                    onClick={() => aiFileInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setAiDragging(true);
+                    }}
+                    onDragLeave={() => setAiDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setAiDragging(false);
+                      const file = e.dataTransfer.files?.[0];
+                      if (file) void processScheduleFile(file);
+                    }}
+                    className={`flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-8 text-center transition-colors sm:p-10 ${
+                      aiDragging
+                        ? 'border-fg-strong bg-black/[0.05] dark:bg-white/[0.06]'
+                        : 'border-black/15 bg-black/[0.02] hover:border-black/30 hover:bg-black/[0.04] dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-white/30 dark:hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <Upload className="h-6 w-6 text-fg-muted" />
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium text-fg-strong">
+                        Glissez-déposez votre capture d’emploi du temps ou cliquez pour importer
+                      </p>
+                      <p className="font-mono text-[11px] text-fg-subtle">
+                        PNG, JPEG, WebP · Compression auto 1400 px · Ctrl+V pris en charge
+                      </p>
+                    </div>
+                  </button>
+                ) : (
+                  <div className="space-y-4 rounded-2xl border border-dashed border-black/15 bg-black/[0.02] p-5 text-center dark:border-white/15 dark:bg-white/[0.02]">
+                    <div className="mx-auto aspect-video max-w-sm overflow-hidden rounded-xl border border-line bg-surface-deep">
+                      <img
+                        src={aiPreviewUrl}
+                        alt="Aperçu de l'emploi du temps"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    {aiScanning ? (
+                      <div className="inline-flex items-center gap-2 text-sm text-fg-strong">
+                        <Loader2 className="h-4 w-4 animate-spin text-fg-muted" />
+                        <span>Analyse de l’emploi du temps…</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => aiFileInputRef.current?.click()}
+                          className="hub-btn-secondary px-4 py-2 text-xs"
+                        >
+                          Changer l’image
+                        </button>
+                        <button
+                          type="button"
+                          onClick={resetAiScanner}
+                          className="inline-flex items-center rounded-full border border-black/12 bg-black/[0.04] px-4 py-2 text-xs text-fg-muted transition-colors hover:bg-black/[0.09] hover:text-fg-strong dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]"
+                        >
+                          Annuler
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {aiError && (
+                  <p className="rounded-xl border border-line-strong bg-fg/[0.05] px-4 py-2.5 text-center text-xs text-fg-strong">
+                    {aiError}
+                  </p>
+                )}
+
+                {aiNotes && !aiError && (
+                  <p className="text-center text-xs text-fg-muted">{aiNotes}</p>
+                )}
+
+                {/* 4. Discreet centered privacy note */}
+                <p className="text-center font-mono text-[10px] text-fg-subtle">
+                  Pensez à recadrer ou masquer votre nom / matricule avant l’envoi.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Delete room confirmation modal */}
         <Modal
