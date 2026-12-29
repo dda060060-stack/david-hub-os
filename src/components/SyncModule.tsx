@@ -29,7 +29,6 @@ import { Modal } from './Modal';
 import {
   ADMIN_EMAIL,
   SYNC_DAYS,
-  SYNC_DAYS_SHORT,
   SYNC_END_HOUR,
   SYNC_HOURS,
   SYNC_START_HOUR,
@@ -119,17 +118,102 @@ async function compressScheduleImage(
   });
 }
 
-function getHeatmapCellStyle(count: number, total: number): React.CSSProperties {
-  if (total <= 0 || count <= 0) {
-    return { opacity: 1 };
+const CALENDAR_ROW_HEIGHT = 28; // compact Google Agenda row height (15h = 420px)
+const CALENDAR_DAYS_LOWER = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'] as const;
+
+interface MergedBlock {
+  startHour: number;
+  endHour: number; // exclusive
+  count: number;
+  kind: 'mine' | 'partial' | 'best' | 'validated';
+}
+
+function getDayNumberLabel(
+  dayIndex: number,
+  type: MeetingType,
+  weekStart?: string
+): string {
+  if (type !== 'week' || !weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) {
+    return `${dayIndex + 1}`;
   }
-  const ratio = count / total;
-  // Pure monochrome alpha scale using CSS currentColor-compatible rgb(--fg-strong)
-  // Dark mode: --fg-strong is white (255 255 255); Light mode: --fg-strong is black (0 0 0)
-  const alpha = Math.min(0.92, 0.14 + ratio * 0.78);
-  return {
-    backgroundColor: `rgb(var(--fg-strong) / ${alpha.toFixed(2)})`,
-  };
+  const [y, m, d] = weekStart.split('-').map(Number);
+  const date = new Date(y, m - 1, d + dayIndex);
+  return String(date.getDate());
+}
+
+function isSlotInValidated(
+  validated: Meeting['validatedSlot'],
+  dayIndex: number,
+  hour: number
+): boolean {
+  if (!validated) return false;
+  return (
+    validated.dayIndex === dayIndex &&
+    hour >= validated.startHour &&
+    hour < validated.startHour + validated.durationHours
+  );
+}
+
+function mergePersonalDayRuns(dayIndex: number, selectedSlots: Set<string>): MergedBlock[] {
+  const blocks: MergedBlock[] = [];
+  let runStart: number | null = null;
+  for (const h of SYNC_HOURS) {
+    const active = selectedSlots.has(getSlotKey(dayIndex, h));
+    if (active && runStart === null) {
+      runStart = h;
+    } else if (!active && runStart !== null) {
+      blocks.push({ startHour: runStart, endHour: h, count: 1, kind: 'mine' });
+      runStart = null;
+    }
+  }
+  if (runStart !== null) {
+    blocks.push({ startHour: runStart, endHour: SYNC_END_HOUR, count: 1, kind: 'mine' });
+  }
+  return blocks;
+}
+
+function mergeCommonDayRuns(
+  dayIndex: number,
+  heatmapCounts: Map<string, number>,
+  maxCount: number,
+  validatedSlot: Meeting['validatedSlot']
+): MergedBlock[] {
+  const blocks: MergedBlock[] = [];
+  let current: MergedBlock | null = null;
+
+  for (const h of SYNC_HOURS) {
+    const count = heatmapCounts.get(getSlotKey(dayIndex, h)) ?? 0;
+    const isVal = isSlotInValidated(validatedSlot, dayIndex, h);
+    if (count === 0 && !isVal) {
+      if (current) {
+        blocks.push(current);
+        current = null;
+      }
+      continue;
+    }
+    const kind: MergedBlock['kind'] = isVal
+      ? 'validated'
+      : maxCount > 0 && count === maxCount
+        ? 'best'
+        : 'partial';
+
+    if (current && current.kind === kind && current.count === count && current.endHour === h) {
+      current.endHour = h + 1;
+    } else {
+      if (current) blocks.push(current);
+      current = { startHour: h, endHour: h + 1, count, kind };
+    }
+  }
+  if (current) blocks.push(current);
+  return blocks;
+}
+
+function formatCompactHour(hour: number): string {
+  return `${String(hour).padStart(2, '0')}h`;
+}
+
+function formatAgendaHour(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`;
 }
 
 export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomCodeChange }) => {
@@ -186,6 +270,10 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   // Copy feedback & delete confirmation
   const [copyFeedback, setCopyFeedback] = useState<'link' | 'whatsapp' | null>(null);
   const [confirmDeleteRoom, setConfirmDeleteRoom] = useState(false);
+
+  // Google Agenda views: side-by-side on desktop (xl+), tabbed on mobile/tablet
+  const [commonView, setCommonView] = useState<'week' | 'planning'>('week');
+  const [mobilePane, setMobilePane] = useState<'mine' | 'common'>('mine');
 
   // AI schedule scanner state (Choix B)
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
@@ -779,52 +867,73 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
           }
         : { slot: null, count: 0, isValidated: false };
 
+    const maxCommonCount = Math.max(0, ...Array.from(heatmapCounts.values()));
+    const planningByDay = Array.from({ length: 7 }, (_, d) => ({
+      dayIndex: d,
+      blocks: mergeCommonDayRuns(d, heatmapCounts, maxCommonCount, meeting.validatedSlot),
+    })).filter((g) => g.blocks.length > 0);
+
     return (
-      <div className="space-y-8">
-        {/* Top bar */}
-        <div className="flex flex-col gap-4 border-b border-line pb-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() => selectRoom(null)}
-              className="inline-flex items-center gap-1.5 font-mono text-xs text-fg-subtle transition-colors hover:text-fg-strong"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Toutes les salles Sync
-            </button>
-            <div className="flex flex-wrap items-center gap-2.5">
+      <div className="space-y-4 xl:mx-[calc(50%-min(48vw,700px))] xl:w-[min(96vw,1400px)]">
+        {/* Compact Room Header */}
+        <div className="flex flex-col gap-3 border-b border-line pb-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => selectRoom(null)}
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-fg-subtle transition-colors hover:text-fg-strong"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Salles
+              </button>
+              <span className="text-fg-subtle/40">/</span>
               <span className="hub-chip-solid font-mono">{meeting.code}</span>
               <span className="hub-chip">
                 {meeting.type === 'week'
-                  ? `Semaine du ${meeting.weekStart ?? '—'}`
-                  : 'Semaine récurrente'}
+                  ? `Sem. ${meeting.weekStart ?? '—'}`
+                  : 'Récurrent'}
               </span>
-              <span className="hub-chip font-mono">Durée {meeting.durationHours}h</span>
+              <span className="hub-chip font-mono">{meeting.durationHours}h</span>
               <span className="hub-chip inline-flex items-center gap-1 font-mono">
                 <Users className="h-3 w-3" />
                 {participants.length}
               </span>
             </div>
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-fg-strong sm:text-4xl">
-              {meeting.title}
-            </h1>
-            <p className="text-xs text-fg-subtle">
-              Organisé par <span className="text-fg-muted">{meeting.creatorName}</span>
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h1 className="font-display truncate text-2xl font-extrabold tracking-tight text-fg-strong sm:text-[28px]">
+                {meeting.title}
+              </h1>
+              <p className="text-xs text-fg-subtle">
+                par <span className="text-fg-muted">{meeting.creatorName}</span>
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAiError(null);
+                setAiPanelOpen(true);
+              }}
+              className="hub-btn-orange px-3.5 py-2 text-xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Importer / Scanner
+            </button>
+
             <button
               type="button"
               onClick={() => copyText(getMeetingShareUrl(meeting.code), 'link')}
-              className="hub-btn-secondary px-4 py-2 text-xs"
+              className="hub-btn-secondary px-3.5 py-2 text-xs"
             >
               {copyFeedback === 'link' ? (
                 <Check className="h-3.5 w-3.5" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
-              {copyFeedback === 'link' ? 'Lien copié' : 'Copier le lien'}
+              {copyFeedback === 'link' ? 'Copié' : 'Lien'}
             </button>
 
             <button
@@ -841,21 +950,21 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   'whatsapp'
                 )
               }
-              className="hub-btn-secondary px-4 py-2 text-xs"
+              className="hub-btn-secondary px-3.5 py-2 text-xs"
             >
               {copyFeedback === 'whatsapp' ? (
                 <Check className="h-3.5 w-3.5" />
               ) : (
                 <MessageSquare className="h-3.5 w-3.5" />
               )}
-              {copyFeedback === 'whatsapp' ? 'Récap copié' : 'Copier le récap WhatsApp'}
+              {copyFeedback === 'whatsapp' ? 'Récap copié' : 'WhatsApp'}
             </button>
 
             {canManageRoom && (
               <button
                 type="button"
                 onClick={() => setConfirmDeleteRoom(true)}
-                className="hub-btn-secondary px-3 py-2 text-xs"
+                className="hub-btn-secondary px-2.5 py-2 text-xs"
                 title="Supprimer la salle"
                 aria-label="Supprimer la salle"
               >
@@ -865,477 +974,661 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
           </div>
         </div>
 
-        {/* Pinned validated slot */}
+        {/* Compact Pinned Validated Slot */}
         {meeting.validatedSlot && validatedSlotStats && (
-          <div className="hub-card flex flex-col gap-4 border-brand-orange p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="hub-chip-orange inline-flex items-center gap-1">
-                  <CalendarCheck2 className="h-3 w-3" />
-                  Créneau validé
-                </span>
-                <span className="font-mono text-xs text-fg-muted">
-                  {validatedSlotStats.count} / {validatedSlotStats.total} disponibles ·{' '}
-                  {validatedSlotStats.ratio} %
-                </span>
-              </div>
-              <p className="font-display text-xl font-extrabold text-fg-strong">
+          <div className="hub-card flex flex-wrap items-center justify-between gap-3 border-brand-orange px-4 py-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="hub-chip-orange inline-flex items-center gap-1">
+                <CalendarCheck2 className="h-3 w-3" />
+                Validé
+              </span>
+              <p className="font-display text-sm font-bold text-fg-strong sm:text-base">
                 {formatDayHeader(
                   meeting.validatedSlot.dayIndex,
                   meeting.type,
                   meeting.weekStart,
                   false
                 )}{' '}
-                · {formatHourRange(meeting.validatedSlot.startHour, meeting.validatedSlot.durationHours)}
+                ·{' '}
+                {formatHourRange(
+                  meeting.validatedSlot.startHour,
+                  meeting.validatedSlot.durationHours
+                )}
               </p>
-              {validatedSlotStats.unavailableNames.length > 0 && (
-                <p className="text-xs text-fg-subtle">
-                  Indisponibles : {validatedSlotStats.unavailableNames.join(', ')}
-                </p>
-              )}
+              <span className="font-mono text-xs text-fg-muted tabular-nums">
+                {validatedSlotStats.count}/{validatedSlotStats.total} ({validatedSlotStats.ratio} %)
+              </span>
             </div>
             {canManageRoom && (
               <button
                 type="button"
                 onClick={() => handleValidateSlot(null)}
-                className="hub-btn-secondary shrink-0 px-4 py-2 text-xs"
+                className="hub-btn-secondary shrink-0 px-3 py-1.5 text-[11px]"
               >
-                Retirer la validation
+                Retirer
               </button>
             )}
           </div>
         )}
 
-        {/* Top 3 common slots */}
-        <section className="space-y-4">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <h2 className="font-display text-xl font-bold text-fg-strong">
-                Top 3 des créneaux communs
-              </h2>
-              <p className="text-xs text-fg-muted">
-                Fenêtres continues de {meeting.durationHours}h calculées automatiquement en temps
-                réel.
-              </p>
-            </div>
-          </div>
-
-          {topSlots.length === 0 ? (
-            <div className="hub-card p-6 text-sm text-fg-muted">
-              Aucune disponibilité enregistrée pour le moment. Renseignez vos jours libres
-              ci-dessous pour lancer le calcul.
-            </div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-3">
-              {topSlots.map((slot, idx) => {
-                const isThisValidated =
-                  meeting.validatedSlot?.dayIndex === slot.dayIndex &&
-                  meeting.validatedSlot?.startHour === slot.startHour &&
-                  meeting.validatedSlot?.durationHours === slot.durationHours;
-                return (
-                  <div
-                    key={`${slot.dayIndex}-${slot.startHour}`}
-                    className={`spotlight hub-card flex flex-col justify-between gap-4 p-5 ${
-                      idx === 0 || isThisValidated ? 'border-fg/20' : ''
-                    }`}
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={idx === 0 ? 'hub-chip-orange font-mono' : 'hub-chip font-mono'}>
-                          #{idx + 1}
-                        </span>
-                        <span className="font-mono text-xs text-fg-muted tabular-nums">
-                          {slot.availableCount} / {slot.totalParticipants} · {slot.ratio} %
-                        </span>
-                      </div>
-                      <div>
-                        <p className="font-display text-lg font-extrabold tracking-tight text-fg-strong">
-                          {formatDayHeader(slot.dayIndex, meeting.type, meeting.weekStart, false)}
-                        </p>
-                        <p className="font-mono text-sm text-fg-muted">
-                          {formatHourRange(slot.startHour, slot.durationHours)}
-                        </p>
-                      </div>
-                      {slot.unavailableNames.length > 0 ? (
-                        <p className="text-xs leading-relaxed text-fg-subtle">
-                          Indisponibles : {slot.unavailableNames.join(', ')}
-                        </p>
-                      ) : (
-                        <p className="text-xs text-fg-muted">Tout le monde est disponible.</p>
-                      )}
-                    </div>
-
-                    {canManageRoom && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleValidateSlot(
-                            isThisValidated
-                              ? null
-                              : {
-                                  dayIndex: slot.dayIndex,
-                                  startHour: slot.startHour,
-                                  durationHours: slot.durationHours,
-                                }
-                          )
-                        }
+        {/* Compact Top 3 Slots Strip */}
+        {topSlots.length > 0 && (
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+            {topSlots.map((slot, idx) => {
+              const isThisValidated =
+                meeting.validatedSlot?.dayIndex === slot.dayIndex &&
+                meeting.validatedSlot?.startHour === slot.startHour &&
+                meeting.validatedSlot?.durationHours === slot.durationHours;
+              return (
+                <div
+                  key={`${slot.dayIndex}-${slot.startHour}`}
+                  className={`hub-card flex items-center justify-between gap-3 p-3.5 ${
+                    isThisValidated ? 'border-brand-orange' : ''
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span
                         className={
-                          isThisValidated
-                            ? 'hub-btn-orange w-full py-2 text-xs'
-                            : 'hub-btn-blue w-full py-2 text-xs'
+                          isThisValidated || idx === 0
+                            ? 'hub-chip-orange font-mono'
+                            : 'hub-chip font-mono'
                         }
                       >
-                        <CalendarCheck2 className="h-3.5 w-3.5" />
-                        {isThisValidated ? 'Validé' : 'Valider ce créneau'}
-                      </button>
-                    )}
+                        #{idx + 1}
+                      </span>
+                      <span className="font-mono text-[11px] text-fg-muted tabular-nums">
+                        {slot.availableCount}/{slot.totalParticipants} · {slot.ratio}%
+                      </span>
+                    </div>
+                    <p className="truncate text-sm font-semibold text-fg-strong">
+                      {formatDayHeader(slot.dayIndex, meeting.type, meeting.weekStart, true)}{' '}
+                      <span className="font-mono text-xs font-normal text-fg-muted">
+                        {formatHourRange(slot.startHour, slot.durationHours)}
+                      </span>
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
 
-        {/* Availability Entry Form */}
-        <section className="hub-card space-y-5 p-5 sm:p-6">
-          <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-xl font-bold text-fg-strong">
-                Mes disponibilités
-              </h2>
-              <p className="text-xs text-fg-muted">
-                Cliquez ou glissez sur la grille pour marquer vos créneaux libres. Aucun compte
-                requis pour répondre.
-              </p>
-            </div>
-            <span className="hub-chip self-start font-mono sm:self-auto">
-              {selectedSlots.size} h sélectionnée{selectedSlots.size > 1 ? 's' : ''}
-            </span>
+                  {canManageRoom && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleValidateSlot(
+                          isThisValidated
+                            ? null
+                            : {
+                                dayIndex: slot.dayIndex,
+                                startHour: slot.startHour,
+                                durationHours: slot.durationHours,
+                              }
+                        )
+                      }
+                      className={
+                        isThisValidated
+                          ? 'hub-btn-orange shrink-0 px-3 py-1.5 text-[11px]'
+                          : 'hub-btn-blue shrink-0 px-3 py-1.5 text-[11px]'
+                      }
+                    >
+                      {isThisValidated ? 'Validé' : 'Valider'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
+        )}
 
-          <form onSubmit={handleSaveParticipation} className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-                  Prénom / Pseudo *
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={50}
-                  value={participantName}
-                  onChange={(e) => setParticipantName(e.target.value)}
-                  placeholder="Ex. David"
-                  className="hub-input"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-                  Filière / Université / Club (optionnel)
-                </label>
-                <input
-                  type="text"
-                  maxLength={80}
-                  value={participantAffiliation}
-                  onChange={(e) => setParticipantAffiliation(e.target.value)}
-                  placeholder="Ex. GE2 — U-AUBEN / CGE"
-                  className="hub-input"
-                />
-              </div>
-            </div>
+        {/* Mobile / Tablet Pane Switcher (< xl) */}
+        <div className="flex rounded-full border border-line bg-surface p-1 xl:hidden">
+          <button
+            type="button"
+            onClick={() => setMobilePane('mine')}
+            className={`flex-1 rounded-full py-2 text-xs font-medium transition-colors ${
+              mobilePane === 'mine'
+                ? 'bg-brand-blue text-white'
+                : 'text-fg-muted hover:text-fg-strong'
+            }`}
+          >
+            Mes dispos ({selectedSlots.size}h)
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane('common')}
+            className={`flex-1 rounded-full py-2 text-xs font-medium transition-colors ${
+              mobilePane === 'common'
+                ? 'bg-brand-blue text-white'
+                : 'text-fg-muted hover:text-fg-strong'
+            }`}
+          >
+            Commun ({participants.length})
+          </button>
+        </div>
 
-            {/* Minimal Action Bar + Micro-legend */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
+        {/* Main Side-by-Side Workspace (Google Agenda Style) */}
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+          {/* LEFT COLUMN: Mes disponibilités */}
+          <section
+            className={`hub-card min-w-0 space-y-3 p-4 ${
+              mobilePane === 'mine' ? 'block' : 'hidden xl:block'
+            }`}
+          >
+            <form onSubmit={handleSaveParticipation} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="font-display text-base font-bold text-fg-strong">
+                    Mes disponibilités
+                  </h2>
+                  <span className="font-mono text-[11px] text-fg-subtle tabular-nums">
+                    {selectedSlots.size} h libres
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     setAiError(null);
                     setAiPanelOpen(true);
                   }}
-                  className="hub-btn-orange px-4 py-2 text-xs"
+                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-deep px-2.5 py-1 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:text-fg-strong"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Importer / Scanner
+                  <Plus className="h-3 w-3" />
+                  Importer
                 </button>
-                <span className="font-mono text-[11px] text-fg-subtle tabular-nums">
-                  {selectedSlots.size} h libre{selectedSlots.size > 1 ? 's' : ''}
-                </span>
               </div>
 
-              <div className="flex items-center gap-3 font-mono text-[10px] text-fg-subtle">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-4 rounded border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.07] dark:bg-white/[0.03]" />
-                  Indisponible
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-4 rounded border border-brand-blue bg-brand-blue" />
-                  Libre
-                </span>
+              {/* Compact Identity Row */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  maxLength={50}
+                  value={participantName}
+                  onChange={(e) => setParticipantName(e.target.value)}
+                  placeholder="Prénom / Pseudo *"
+                  className="hub-input py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={participantAffiliation}
+                  onChange={(e) => setParticipantAffiliation(e.target.value)}
+                  placeholder="Filière / Club (optionnel)"
+                  className="hub-input py-2 text-xs"
+                />
               </div>
-            </div>
 
-            {/* Post-scan discreet collapsible summary banner */}
-            {aiDetectedSlots && aiDetectedSlots.length > 0 && (
-              <div className="space-y-2 rounded-xl border border-line bg-surface-deep/70 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-medium text-fg-strong">
-                    {aiDetectedSlots.length} créneau{aiDetectedSlots.length > 1 ? 'x' : ''} de
-                    cours détecté{aiDetectedSlots.length > 1 ? 's' : ''} — vérifiez les cases sur
-                    la grille avant d’enregistrer.
-                  </p>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={restrictToDaytime}
-                      className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
-                    >
-                      Limiter à 08h–20h
-                    </button>
-                    <button
-                      type="button"
-                      onClick={resetAiScanner}
-                      className="rounded-full p-1 text-fg-subtle transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
-                      aria-label="Masquer le résumé IA"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <details className="group rounded-lg border border-line bg-surface/50">
-                  <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-1.5 text-xs text-fg-muted">
-                    <span>Voir les {aiDetectedSlots.length} cours détectés</span>
-                    <ChevronDown className="h-3.5 w-3.5 text-fg-subtle transition-transform group-open:rotate-180" />
-                  </summary>
-                  <ul className="max-h-44 space-y-1 overflow-y-auto border-t border-line px-3 py-2 text-xs">
-                    {aiDetectedSlots.map((slot, idx) => (
-                      <li
-                        key={`${slot.dayIndex}-${slot.startHour}-${idx}`}
-                        className="flex items-center justify-between gap-2 text-fg-muted"
+              {/* Post-scan discreet collapsible summary banner */}
+              {aiDetectedSlots && aiDetectedSlots.length > 0 && (
+                <div className="space-y-1.5 rounded-lg border border-line bg-surface-deep/70 px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-medium text-fg-strong">
+                      {aiDetectedSlots.length} cours détectés — ajustez si besoin.
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={restrictToDaytime}
+                        className="hub-chip cursor-pointer text-[9px] hover:border-line-strong hover:text-fg-strong"
                       >
-                        <span className="truncate">{slot.label}</span>
-                        <span className="shrink-0 font-mono text-[10px] text-fg-subtle tabular-nums">
-                          {SYNC_DAYS_SHORT[slot.dayIndex]}{' '}
-                          {String(slot.startHour).padStart(2, '0')}h–
-                          {String(slot.endHour).padStart(2, '0')}h
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </div>
-            )}
-
-            {/* Interactive Grid (Mon-Sun x 07h-22h) — Softened Monochrome */}
-            <div className="overflow-x-auto rounded-xl border border-line bg-surface-deep/60 p-3 select-none">
-              <div className="min-w-[540px]">
-                {/* Day Headers */}
-                <div className="mb-1.5 grid grid-cols-[3.2rem_repeat(7,minmax(0,1fr))] gap-1">
-                  <div />
-                  {SYNC_DAYS_SHORT.map((_, d) => (
-                    <div
-                      key={d}
-                      className="truncate text-center font-mono text-[10px] font-medium uppercase tracking-wider text-fg-subtle"
-                    >
-                      {formatDayHeader(d, meeting.type, meeting.weekStart, true)}
+                        08h–20h
+                      </button>
+                      <button
+                        type="button"
+                        onClick={resetAiScanner}
+                        className="rounded-full p-0.5 text-fg-subtle hover:text-fg-strong"
+                        aria-label="Masquer le résumé IA"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
                     </div>
-                  ))}
-                </div>
-
-                {/* Hour Rows */}
-                <div className="space-y-1">
-                  {SYNC_HOURS.map((hour) => (
-                    <div
-                      key={hour}
-                      className="grid grid-cols-[3.2rem_repeat(7,minmax(0,1fr))] items-center gap-1"
-                    >
-                      <span className="pr-1 text-right font-mono text-[10px] text-fg-subtle tabular-nums">
-                        {String(hour).padStart(2, '0')}h
-                      </span>
-                      {SYNC_DAYS.map((dayName, d) => {
-                        const active = selectedSlots.has(getSlotKey(d, hour));
-                        return (
-                          <button
-                            key={d}
-                            type="button"
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              handlePointerDownCell(d, hour);
-                            }}
-                            onPointerEnter={() => handlePointerEnterCell(d, hour)}
-                            aria-label={`${dayName} ${hour}h–${hour + 1}h ${active ? 'libre' : 'indisponible'}`}
-                            aria-pressed={active}
-                            className={`flex h-6 touch-none items-center justify-center rounded-lg border transition-colors duration-100 ${
-                              active
-                                ? 'border-brand-blue bg-brand-blue hover:border-brand-blue-hover hover:bg-brand-blue-hover'
-                                : 'border-black/[0.08] bg-black/[0.03] hover:bg-black/[0.07] dark:border-white/[0.07] dark:bg-white/[0.03] dark:hover:bg-white/[0.08]'
-                            }`}
-                          >
-                            {active && (
-                              <span className="h-1 w-1 rounded-full bg-white" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {saveError && (
-              <p className="rounded-xl border border-line-strong bg-fg/[0.05] px-4 py-2.5 text-xs text-fg-strong">
-                {saveError}
-              </p>
-            )}
-            {saveMessage && (
-              <p className="rounded-xl border border-line bg-fg/[0.04] px-4 py-2.5 text-xs text-fg-muted">
-                {saveMessage}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="font-mono text-[11px] text-fg-subtle">
-                {user
-                  ? 'Enregistré avec votre compte.'
-                  : 'Mode invité : modifiable depuis ce navigateur.'}
-              </p>
-              <button type="submit" disabled={saving} className="hub-btn-blue px-6 py-2.5 text-sm">
-                <Check className="h-4 w-4" />
-                {saving ? 'Enregistrement…' : 'Enregistrer mes disponibilités'}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Monochrome Heatmap + Inspector */}
-        <section className="hub-card space-y-4 p-5 sm:p-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-xl font-bold text-fg-strong">
-                Carte de disponibilité commune
-              </h2>
-              <p className="text-xs text-fg-muted">
-                Plus une case est intense, plus le nombre de participants libres est élevé. Cliquez
-                ou survolez une case pour le détail.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 font-mono text-[10px] text-fg-subtle">
-              <span>0</span>
-              <span className="h-3 w-4 rounded-sm border border-line bg-fg/[0.04]" />
-              <span className="h-3 w-4 rounded-sm" style={getHeatmapCellStyle(1, 3)} />
-              <span className="h-3 w-4 rounded-sm" style={getHeatmapCellStyle(2, 3)} />
-              <span className="h-3 w-4 rounded-sm" style={getHeatmapCellStyle(3, 3)} />
-              <span>{participants.length}</span>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface-deep/60 p-3">
-            <div className="min-w-[540px]">
-              <div className="mb-1.5 grid grid-cols-[3.2rem_repeat(7,minmax(0,1fr))] gap-1">
-                <div />
-                {SYNC_DAYS_SHORT.map((_, d) => (
-                  <div
-                    key={d}
-                    className="truncate text-center font-mono text-[10px] font-medium uppercase tracking-wider text-fg-subtle"
-                  >
-                    {formatDayHeader(d, meeting.type, meeting.weekStart, true)}
                   </div>
-                ))}
-              </div>
-
-              <div className="space-y-1">
-                {SYNC_HOURS.map((hour) => (
-                  <div
-                    key={hour}
-                    className="grid grid-cols-[3.2rem_repeat(7,minmax(0,1fr))] items-center gap-1"
-                  >
-                    <span className="pr-1 text-right font-mono text-[10px] text-fg-subtle tabular-nums">
-                      {String(hour).padStart(2, '0')}h
-                    </span>
-                    {SYNC_DAYS.map((dayName, d) => {
-                      const count = heatmapCounts.get(getSlotKey(d, hour)) ?? 0;
-                      const isInspected =
-                        inspectedCell?.dayIndex === d && inspectedCell?.hour === hour;
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setInspectedCell({ dayIndex: d, hour })}
-                          onMouseEnter={() => setInspectedCell({ dayIndex: d, hour })}
-                          title={`${dayName} ${hour}h–${hour + 1}h : ${count}/${participants.length} disponibles`}
-                          style={getHeatmapCellStyle(count, participants.length)}
-                          className={`flex h-6 items-center justify-center rounded-md border font-mono text-[10px] tabular-nums transition-transform duration-100 ${
-                            count === 0 ? 'bg-fg/[0.04]' : ''
-                          } ${
-                            isInspected
-                              ? 'scale-[1.04] border-fg-strong ring-1 ring-fg-strong'
-                              : 'border-line'
-                          }`}
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-center gap-1 text-[10px] text-fg-muted">
+                      <span>Détail des cours</span>
+                      <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <ul className="mt-1.5 max-h-32 space-y-0.5 overflow-y-auto border-t border-line pt-1.5 text-[11px]">
+                      {aiDetectedSlots.map((slot, idx) => (
+                        <li
+                          key={`${slot.dayIndex}-${slot.startHour}-${idx}`}
+                          className="flex items-center justify-between gap-2 text-fg-muted"
                         >
-                          {count > 0 && participants.length > 0 && (
-                            <span
-                              className={
-                                count / participants.length >= 0.55
-                                  ? 'text-ink'
-                                  : 'text-fg-strong'
-                              }
-                            >
-                              {count}
-                            </span>
-                          )}
-                        </button>
+                          <span className="truncate">{slot.label}</span>
+                          <span className="shrink-0 font-mono text-[10px] text-fg-subtle tabular-nums">
+                            {CALENDAR_DAYS_LOWER[slot.dayIndex]} {formatCompactHour(slot.startHour)}–
+                            {formatCompactHour(slot.endHour)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              )}
+
+              {/* Google Agenda Interactive Week Grid (Merged Blocks) */}
+              <div className="overflow-x-auto rounded-xl border border-black/[0.07] bg-white select-none dark:border-white/[0.06] dark:bg-[#101012]">
+                <div className="min-w-[330px]">
+                  {/* Column Header (2 lines: day short + number) */}
+                  <div
+                    className="grid border-b border-black/[0.07] dark:border-white/[0.06]"
+                    style={{ gridTemplateColumns: '44px repeat(7, minmax(0, 1fr))' }}
+                  >
+                    <div />
+                    {CALENDAR_DAYS_LOWER.map((dayShort, d) => (
+                      <div
+                        key={d}
+                        className="flex flex-col items-center justify-center border-l border-black/[0.07] py-1.5 dark:border-white/[0.06]"
+                      >
+                        <span className="text-[11px] leading-none text-[#52525B]/75 dark:text-[#A1A1AA]/70">
+                          {dayShort}
+                        </span>
+                        <span className="mt-1 text-base font-medium leading-none text-[#18181B] tabular-nums dark:text-[#F4F4F5]">
+                          {getDayNumberLabel(d, meeting.type, meeting.weekStart)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Body: Time Gutter + 7 Continuous Day Columns */}
+                  <div
+                    className="grid"
+                    style={{ gridTemplateColumns: '44px repeat(7, minmax(0, 1fr))' }}
+                  >
+                    {/* Time Gutter (aligned to horizontal top lines) */}
+                    <div
+                      className="relative"
+                      style={{ height: SYNC_HOURS.length * CALENDAR_ROW_HEIGHT }}
+                    >
+                      {SYNC_HOURS.map((hour, i) => (
+                        <span
+                          key={hour}
+                          className="absolute right-1.5 font-mono text-[10px] leading-none text-[#52525B]/65 tabular-nums dark:text-[#A1A1AA]/55"
+                          style={{
+                            top: i === 0 ? 2 : i * CALENDAR_ROW_HEIGHT - 5,
+                          }}
+                        >
+                          {formatAgendaHour(hour)}
+                        </span>
+                      ))}
+                      <span
+                        className="absolute right-1.5 font-mono text-[10px] leading-none text-[#52525B]/55 tabular-nums dark:text-[#A1A1AA]/45"
+                        style={{ top: SYNC_HOURS.length * CALENDAR_ROW_HEIGHT - 10 }}
+                      >
+                        {formatAgendaHour(SYNC_END_HOUR)}
+                      </span>
+                    </div>
+
+                    {/* 7 Day Columns */}
+                    {SYNC_DAYS.map((dayName, d) => {
+                      const runs = mergePersonalDayRuns(d, selectedSlots);
+                      return (
+                        <div
+                          key={d}
+                          className="relative border-l border-black/[0.07] dark:border-white/[0.06]"
+                          style={{ height: SYNC_HOURS.length * CALENDAR_ROW_HEIGHT }}
+                        >
+                          {/* Interactive 1h cells (underlying hit layer) */}
+                          {SYNC_HOURS.map((hour, i) => {
+                            const active = selectedSlots.has(getSlotKey(d, hour));
+                            return (
+                              <button
+                                key={hour}
+                                type="button"
+                                onPointerDown={(e) => {
+                                  e.preventDefault();
+                                  handlePointerDownCell(d, hour);
+                                }}
+                                onPointerEnter={() => handlePointerEnterCell(d, hour)}
+                                aria-label={`${dayName} ${hour}h–${hour + 1}h ${active ? 'libre' : 'indisponible'}`}
+                                aria-pressed={active}
+                                style={{
+                                  top: i * CALENDAR_ROW_HEIGHT,
+                                  height: CALENDAR_ROW_HEIGHT,
+                                }}
+                                className="absolute inset-x-0 touch-none border-b border-black/[0.06] bg-transparent transition-colors hover:bg-black/[0.03] dark:border-white/[0.05] dark:hover:bg-white/[0.04]"
+                              />
+                            );
+                          })}
+
+                          {/* Merged Continuous Visual Blocks */}
+                          {runs.map((block) => {
+                            const top = (block.startHour - SYNC_START_HOUR) * CALENDAR_ROW_HEIGHT + 1;
+                            const height = (block.endHour - block.startHour) * CALENDAR_ROW_HEIGHT - 2;
+                            const dur = block.endHour - block.startHour;
+                            return (
+                              <div
+                                key={`${block.startHour}-${block.endHour}`}
+                                style={{ top, height }}
+                                className="pointer-events-none absolute inset-x-[2px] flex items-start overflow-hidden rounded-md bg-brand-blue px-1.5 py-1 text-[10px] font-medium leading-none text-white/95"
+                              >
+                                {dur >= 2 && (
+                                  <span className="truncate font-mono tabular-nums">
+                                    {formatCompactHour(block.startHour)}–{formatCompactHour(block.endHour)}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       );
                     })}
                   </div>
-                ))}
+                </div>
               </div>
-            </div>
-          </div>
 
-          {inspectedDetails && (
-            <div className="rounded-xl border border-line bg-surface-deep p-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono font-medium text-fg-strong">
-                  {inspectedDetails.dayLabel} · {inspectedDetails.hourLabel}
+              {saveError && (
+                <p className="rounded-lg border border-line-strong bg-fg/[0.05] px-3 py-2 text-xs text-fg-strong">
+                  {saveError}
                 </p>
-                <span className="font-mono text-fg-subtle">
-                  {inspectedDetails.availableNames.length} / {participants.length} disponibles
+              )}
+              {saveMessage && (
+                <p className="rounded-lg border border-line bg-fg/[0.04] px-3 py-2 text-xs text-fg-muted">
+                  {saveMessage}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <p className="font-mono text-[10px] text-fg-subtle">
+                  {user ? 'Compte connecté' : 'Mode invité (ce navigateur)'} · Cliquez ou glissez
+                </p>
+                <button type="submit" disabled={saving} className="hub-btn-blue px-5 py-2 text-xs">
+                  <Check className="h-3.5 w-3.5" />
+                  {saving ? 'Enregistrement…' : 'Enregistrer'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* RIGHT COLUMN: Disponibilités communes (Semaine | Planning) */}
+          <section
+            className={`hub-card min-w-0 space-y-3 p-4 ${
+              mobilePane === 'common' ? 'block' : 'hidden xl:block'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-display text-base font-bold text-fg-strong">
+                  Disponibilités communes
+                </h2>
+                <div className="inline-flex rounded-full border border-line bg-surface-deep p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setCommonView('week')}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                      commonView === 'week'
+                        ? 'bg-fg-strong text-ink'
+                        : 'text-fg-muted hover:text-fg-strong'
+                    }`}
+                  >
+                    Semaine
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCommonView('planning')}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                      commonView === 'planning'
+                        ? 'bg-fg-strong text-ink'
+                        : 'text-fg-muted hover:text-fg-strong'
+                    }`}
+                  >
+                    Planning
+                  </button>
+                </div>
+              </div>
+
+              {/* Minimal 3-dot legend */}
+              <div className="flex shrink-0 items-center gap-2.5 font-mono text-[10px] text-fg-subtle">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-[2px] bg-[#E7E3DC] dark:bg-[#242428]" />
+                  Partiel
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-[2px] bg-brand-blue" />
+                  Meilleur
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-[2px] bg-brand-orange" />
+                  Validé
                 </span>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <p className="text-fg-muted">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-fg-subtle">
-                    Libres :{' '}
+            </div>
+
+            {commonView === 'week' ? (
+              <div className="overflow-x-auto rounded-xl border border-black/[0.07] bg-white dark:border-white/[0.06] dark:bg-[#101012]">
+                <div className="min-w-[330px]">
+                  {/* Header */}
+                  <div
+                    className="grid border-b border-black/[0.07] dark:border-white/[0.06]"
+                    style={{ gridTemplateColumns: '44px repeat(7, minmax(0, 1fr))' }}
+                  >
+                    <div />
+                    {CALENDAR_DAYS_LOWER.map((dayShort, d) => (
+                      <div
+                        key={d}
+                        className="flex flex-col items-center justify-center border-l border-black/[0.07] py-1.5 dark:border-white/[0.06]"
+                      >
+                        <span className="text-[11px] leading-none text-[#52525B]/75 dark:text-[#A1A1AA]/70">
+                          {dayShort}
+                        </span>
+                        <span className="mt-1 text-base font-medium leading-none text-[#18181B] tabular-nums dark:text-[#F4F4F5]">
+                          {getDayNumberLabel(d, meeting.type, meeting.weekStart)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Body */}
+                  <div
+                    className="grid"
+                    style={{ gridTemplateColumns: '44px repeat(7, minmax(0, 1fr))' }}
+                  >
+                    <div
+                      className="relative"
+                      style={{ height: SYNC_HOURS.length * CALENDAR_ROW_HEIGHT }}
+                    >
+                      {SYNC_HOURS.map((hour, i) => (
+                        <span
+                          key={hour}
+                          className="absolute right-1.5 font-mono text-[10px] leading-none text-[#52525B]/65 tabular-nums dark:text-[#A1A1AA]/55"
+                          style={{
+                            top: i === 0 ? 2 : i * CALENDAR_ROW_HEIGHT - 5,
+                          }}
+                        >
+                          {formatAgendaHour(hour)}
+                        </span>
+                      ))}
+                      <span
+                        className="absolute right-1.5 font-mono text-[10px] leading-none text-[#52525B]/55 tabular-nums dark:text-[#A1A1AA]/45"
+                        style={{ top: SYNC_HOURS.length * CALENDAR_ROW_HEIGHT - 10 }}
+                      >
+                        {formatAgendaHour(SYNC_END_HOUR)}
+                      </span>
+                    </div>
+
+                    {SYNC_DAYS.map((dayName, d) => {
+                      const runs = mergeCommonDayRuns(
+                        d,
+                        heatmapCounts,
+                        maxCommonCount,
+                        meeting.validatedSlot
+                      );
+                      return (
+                        <div
+                          key={d}
+                          className="relative border-l border-black/[0.07] dark:border-white/[0.06]"
+                          style={{ height: SYNC_HOURS.length * CALENDAR_ROW_HEIGHT }}
+                        >
+                          {/* Subtle background lines + hit targets */}
+                          {SYNC_HOURS.map((hour, i) => (
+                            <button
+                              key={hour}
+                              type="button"
+                              onClick={() => setInspectedCell({ dayIndex: d, hour })}
+                              onMouseEnter={() => setInspectedCell({ dayIndex: d, hour })}
+                              aria-label={`${dayName} ${hour}h–${hour + 1}h`}
+                              style={{
+                                top: i * CALENDAR_ROW_HEIGHT,
+                                height: CALENDAR_ROW_HEIGHT,
+                              }}
+                              className="absolute inset-x-0 border-b border-black/[0.06] bg-transparent dark:border-white/[0.05]"
+                            />
+                          ))}
+
+                          {/* Merged Common Availability Blocks */}
+                          {runs.map((block) => {
+                            const top = (block.startHour - SYNC_START_HOUR) * CALENDAR_ROW_HEIGHT + 1;
+                            const height = (block.endHour - block.startHour) * CALENDAR_ROW_HEIGHT - 2;
+                            const isSelected =
+                              inspectedCell?.dayIndex === d &&
+                              inspectedCell.hour >= block.startHour &&
+                              inspectedCell.hour < block.endHour;
+                            const blockClass =
+                              block.kind === 'validated'
+                                ? 'bg-brand-orange text-white font-semibold'
+                                : block.kind === 'best'
+                                  ? 'bg-brand-blue text-white font-semibold'
+                                  : 'bg-[#E7E3DC] text-[#27272A] dark:bg-[#242428] dark:text-[#E4E4E7]';
+                            return (
+                              <button
+                                key={`${block.startHour}-${block.endHour}-${block.kind}`}
+                                type="button"
+                                onClick={() =>
+                                  setInspectedCell({ dayIndex: d, hour: block.startHour })
+                                }
+                                onMouseEnter={() =>
+                                  setInspectedCell({ dayIndex: d, hour: block.startHour })
+                                }
+                                title={`${dayName} ${formatCompactHour(block.startHour)}–${formatCompactHour(block.endHour)} : ${block.count}/${participants.length} disponibles`}
+                                style={{ top, height }}
+                                className={`absolute inset-x-[2px] flex flex-col items-start justify-start overflow-hidden rounded-md px-1.5 py-1 text-left transition-opacity ${blockClass} ${
+                                  isSelected ? 'ring-1 ring-fg-strong/70' : 'hover:opacity-95'
+                                }`}
+                              >
+                                <span className="font-mono text-[10px] leading-none tabular-nums">
+                                  {block.count}/{participants.length}
+                                </span>
+                                {block.endHour - block.startHour >= 2 && (
+                                  <span className="mt-1 truncate font-mono text-[9px] leading-none opacity-80 tabular-nums">
+                                    {formatCompactHour(block.startHour)}–{formatCompactHour(block.endHour)}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Vue Planning (2nd Google Agenda reference) */
+              <div className="max-h-[476px] divide-y divide-line overflow-y-auto rounded-xl border border-black/[0.07] bg-white dark:border-white/[0.06] dark:bg-[#101012]">
+                {planningByDay.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-fg-muted">
+                    Aucune disponibilité commune pour le moment.
+                  </p>
+                ) : (
+                  planningByDay.map(({ dayIndex, blocks }) => (
+                    <div key={dayIndex} className="flex gap-3 p-3">
+                      <div className="flex w-11 shrink-0 flex-col items-center pt-0.5">
+                        <span className="text-[11px] leading-none text-[#52525B]/75 dark:text-[#A1A1AA]/70">
+                          {CALENDAR_DAYS_LOWER[dayIndex]}
+                        </span>
+                        <span className="mt-1 text-lg font-medium leading-none text-[#18181B] tabular-nums dark:text-[#F4F4F5]">
+                          {getDayNumberLabel(dayIndex, meeting.type, meeting.weekStart)}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        {blocks.map((block) => {
+                          const barClass =
+                            block.kind === 'validated'
+                              ? 'bg-brand-orange text-white font-semibold'
+                              : block.kind === 'best'
+                                ? 'bg-brand-blue text-white font-semibold'
+                                : 'bg-[#E7E3DC] text-[#27272A] dark:bg-[#242428] dark:text-[#E4E4E7]';
+                          const dur = Math.min(3, block.endHour - block.startHour);
+                          return (
+                            <button
+                              key={`${dayIndex}-${block.startHour}-${block.kind}`}
+                              type="button"
+                              onClick={() => {
+                                setInspectedCell({ dayIndex, hour: block.startHour });
+                                if (canManageRoom && dur >= meeting.durationHours) {
+                                  void handleValidateSlot(
+                                    block.kind === 'validated'
+                                      ? null
+                                      : {
+                                          dayIndex,
+                                          startHour: block.startHour,
+                                          durationHours: meeting.durationHours,
+                                        }
+                                  );
+                                }
+                              }}
+                              className={`flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs transition-opacity hover:opacity-90 ${barClass}`}
+                            >
+                              <span className="truncate font-mono tabular-nums">
+                                {formatAgendaHour(block.startHour)}–{formatAgendaHour(block.endHour)}{' '}
+                                · {block.count}/{participants.length} libre{block.count > 1 ? 's' : ''}
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] uppercase opacity-90">
+                                {block.kind === 'validated'
+                                  ? 'Validé'
+                                  : block.kind === 'best'
+                                    ? 'Meilleur'
+                                    : canManageRoom && dur >= meeting.durationHours
+                                      ? 'Valider'
+                                      : ''}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* Compact Inspector Bar */}
+            {inspectedDetails ? (
+              <div className="rounded-lg border border-line bg-surface-deep px-3 py-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono font-medium text-fg-strong">
+                    {inspectedDetails.dayLabel} · {inspectedDetails.hourLabel}
                   </span>
+                  <span className="font-mono text-fg-subtle tabular-nums">
+                    {inspectedDetails.availableNames.length}/{participants.length} libres
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-fg-muted">
                   {inspectedDetails.availableNames.length > 0
-                    ? inspectedDetails.availableNames.join(', ')
-                    : '—'}
-                </p>
-                <p className="text-fg-subtle">
-                  <span className="font-mono text-[10px] uppercase tracking-wider">
-                    Indisponibles :{' '}
-                  </span>
+                    ? `Libres : ${inspectedDetails.availableNames.join(', ')}`
+                    : 'Personne de libre sur ce créneau.'}
                   {inspectedDetails.unavailableNames.length > 0
-                    ? inspectedDetails.unavailableNames.join(', ')
-                    : '—'}
+                    ? ` · Indispo : ${inspectedDetails.unavailableNames.join(', ')}`
+                    : ''}
                 </p>
               </div>
-            </div>
-          )}
-        </section>
+            ) : (
+              <p className="font-mono text-[10px] text-fg-subtle">
+                Survolez ou cliquez un créneau pour voir qui est disponible.
+              </p>
+            )}
+          </section>
+        </div>
 
         {/* Participants List */}
-        <section className="space-y-4">
-          <h2 className="font-display text-xl font-bold text-fg-strong">
+        <section className="space-y-3 pt-2">
+          <h2 className="font-display text-lg font-bold text-fg-strong">
             Participants ({participants.length})
           </h2>
           {participants.length === 0 ? (
-            <div className="hub-card p-6 text-sm text-fg-muted">
+            <div className="hub-card p-5 text-sm text-fg-muted">
               Aucun participant enregistré pour l’instant.
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {participants.map((p) => {
                 const canDeleteParticipant = Boolean(
                   canManageRoom || (user && p.id === user.uid)
@@ -1343,7 +1636,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                 return (
                   <div
                     key={p.id}
-                    className="hub-card flex items-start justify-between gap-3 p-4"
+                    className="hub-card flex items-start justify-between gap-3 p-3.5"
                   >
                     <div className="min-w-0 space-y-1">
                       <p className="truncate text-sm font-semibold text-fg-strong">
@@ -1355,12 +1648,12 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                       {p.affiliation && (
                         <p className="truncate text-xs text-fg-muted">{p.affiliation}</p>
                       )}
-                      <div className="flex items-center gap-2 pt-1">
+                      <div className="flex items-center gap-2 pt-0.5">
                         <span className={p.mode === 'ai' ? 'hub-chip-orange' : 'hub-chip'}>
                           {MODE_LABELS[p.mode] ?? 'Manuel'}
                         </span>
                         <span className="font-mono text-[10px] text-fg-subtle">
-                          {p.freeSlots?.length ?? 0} h libres
+                          {p.freeSlots?.length ?? 0} h
                         </span>
                       </div>
                     </div>
