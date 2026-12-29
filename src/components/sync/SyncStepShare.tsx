@@ -1,0 +1,181 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  CalendarCheck2,
+  CalendarPlus,
+  Check,
+  Copy,
+  Link2,
+  MessageSquare,
+} from 'lucide-react';
+import { Meeting } from '../../types';
+import {
+  buildWhatsappRecap,
+  formatDayHeader,
+  formatHourRange,
+  getMeetingShareUrl,
+} from '../../services/sync';
+import { downloadMeetingIcs } from '../../utils/ics';
+
+interface SyncStepShareProps {
+  meeting: Meeting;
+  targetSlot: { dayIndex: number; startHour: number; durationHours: number } | null;
+  availableCount: number;
+  totalParticipants: number;
+  isValidated: boolean;
+  onBackToResults: () => void;
+}
+
+export const SyncStepShare: React.FC<SyncStepShareProps> = ({
+  meeting,
+  targetSlot,
+  availableCount,
+  totalParticipants,
+  isValidated,
+  onBackToResults,
+}) => {
+  const [copied, setCopied] = useState<'link' | 'text' | null>(null);
+
+  const shareUrl = getMeetingShareUrl(meeting.code);
+  const recapText = buildWhatsappRecap(
+    meeting,
+    targetSlot,
+    availableCount,
+    totalParticipants,
+    isValidated
+  );
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(recapText)}`;
+
+  const copyToClipboard = async (text: string, type: 'link' | 'text') => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopied(type);
+    window.setTimeout(() => setCopied(null), 2200);
+  };
+
+  const handleDownloadIcs = () => {
+    if (!targetSlot) return;
+    downloadMeetingIcs({
+      title: meeting.title,
+      code: meeting.code,
+      dayIndex: targetSlot.dayIndex,
+      startHour: targetSlot.startHour,
+      durationHours: targetSlot.durationHours,
+      weekStart: meeting.weekStart,
+      type: meeting.type,
+      url: shareUrl,
+      participantsCount: availableCount,
+      totalParticipants,
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Summary Card */}
+      <section
+        className={`hub-card space-y-4 p-6 ${
+          isValidated ? 'border-[1.5px] border-brand-orange' : ''
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className={isValidated ? 'hub-chip-orange inline-flex items-center gap-1' : 'hub-chip'}>
+            <CalendarCheck2 className="h-3 w-3" />
+            {isValidated ? 'Créneau validé' : targetSlot ? 'Recommandation #1' : 'En attente de votes'}
+          </span>
+          <span className="hub-chip-solid font-mono">{meeting.code}</span>
+        </div>
+
+        <div className="space-y-1">
+          <h2 className="font-display text-2xl font-extrabold tracking-tight text-fg-strong">
+            {meeting.title}
+          </h2>
+          {targetSlot ? (
+            <p className="text-base font-medium text-fg-strong">
+              {formatDayHeader(targetSlot.dayIndex, meeting.type, meeting.weekStart, false)} ·{' '}
+              <span className="font-mono">
+                {formatHourRange(targetSlot.startHour, targetSlot.durationHours)}
+              </span>
+            </p>
+          ) : (
+            <p className="text-sm text-fg-muted">
+              Partagez le lien de la salle pour recueillir les disponibilités du groupe.
+            </p>
+          )}
+          <p className="font-mono text-xs text-fg-muted tabular-nums">
+            {targetSlot
+              ? `${availableCount}/${totalParticipants} participants disponibles`
+              : `${totalParticipants} participant${totalParticipants > 1 ? 's' : ''} enregistré${totalParticipants > 1 ? 's' : ''}`}
+          </p>
+        </div>
+
+        {/* Actions */}
+        <div className="grid grid-cols-1 gap-2.5 border-t border-line pt-5 sm:grid-cols-2">
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hub-btn-blue px-5 py-3 text-sm"
+          >
+            <MessageSquare className="h-4 w-4" />
+            Partager sur WhatsApp
+          </a>
+
+          <button
+            type="button"
+            onClick={() => copyToClipboard(shareUrl, 'link')}
+            className="hub-btn-secondary px-5 py-3 text-sm"
+          >
+            {copied === 'link' ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+            {copied === 'link' ? 'Copié !' : 'Copier le lien'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => copyToClipboard(recapText, 'text')}
+            className="hub-btn-secondary px-5 py-3 text-sm"
+          >
+            {copied === 'text' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied === 'text' ? 'Copié !' : 'Copier le texte récap'}
+          </button>
+
+          {targetSlot && (
+            <button
+              type="button"
+              onClick={handleDownloadIcs}
+              className="hub-btn-secondary px-5 py-3 text-sm"
+            >
+              <CalendarPlus className="h-4 w-4" />
+              Ajouter au calendrier (.ics)
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Discreet WhatsApp Preview */}
+      <section className="hub-card space-y-2 p-5">
+        <p className="font-mono text-[10px] uppercase tracking-wider text-fg-subtle">
+          Aperçu du message WhatsApp
+        </p>
+        <pre className="whitespace-pre-wrap break-words rounded-xl border border-line bg-surface-deep p-4 font-sans text-xs leading-relaxed text-fg">
+          {recapText}
+        </pre>
+      </section>
+
+      {/* Back Navigation */}
+      <div className="flex justify-start border-t border-line pt-4">
+        <button type="button" onClick={onBackToResults} className="hub-btn-secondary px-5 py-2.5 text-sm">
+          <ArrowLeft className="h-4 w-4" />
+          Retour aux résultats
+        </button>
+      </div>
+    </div>
+  );
+};
