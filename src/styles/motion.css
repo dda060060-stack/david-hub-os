@@ -48,7 +48,7 @@
 .spotlight::before {
   background: radial-gradient(
     420px circle at var(--x) var(--y),
-    rgba(143, 166, 255, 0.14),
+    rgba(255, 255, 255, 0.08),
     transparent 45%
   );
   z-index: 0;
@@ -58,7 +58,7 @@
   padding: 1px;
   background: radial-gradient(
     240px circle at var(--x) var(--y),
-    rgba(143, 166, 255, 0.75),
+    rgba(255, 255, 255, 0.28),
     transparent 65%
   );
   -webkit-mask:
@@ -67,6 +67,22 @@
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   z-index: 2;
+}
+
+[data-theme='light'] .spotlight::before {
+  background: radial-gradient(
+    420px circle at var(--x) var(--y),
+    rgba(28, 25, 21, 0.05),
+    transparent 45%
+  );
+}
+
+[data-theme='light'] .spotlight::after {
+  background: radial-gradient(
+    240px circle at var(--x) var(--y),
+    rgba(28, 25, 21, 0.18),
+    transparent 65%
+  );
 }
 
 .spotlight > * {

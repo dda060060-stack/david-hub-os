@@ -1,17 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  BookOpenCheck,
-  CalendarClock,
   Cpu,
   FolderOpen,
-  GraduationCap,
   LayoutDashboard,
   Megaphone,
   Moon,
   Search,
   Sun,
-  Timer,
   Users,
   X,
 } from 'lucide-react';
@@ -37,7 +33,7 @@ interface PaletteItem {
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, onNavigate }) => {
-  const { data, user } = useHub();
+  const { data } = useHub();
   const { theme, toggleTheme } = useTheme();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,14 +61,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
     };
 
     const nav: PaletteItem[] = [
-      { id: 'nav-dash', group: 'Navigation', title: 'Tableau de bord', subtitle: 'Vue synthétique du jour', icon: LayoutDashboard, action: go('dashboard') },
-      { id: 'nav-acad', group: 'Navigation', title: 'Académique', subtitle: 'Emploi du temps & Évaluations', icon: CalendarClock, action: go('academic') },
+      { id: 'nav-dash', group: 'Navigation', title: 'Accueil', subtitle: 'Vue d’ensemble Hub TechGenie', icon: LayoutDashboard, action: go('dashboard') },
       { id: 'nav-res', group: 'Navigation', title: 'Ressources', subtitle: 'PDF, projets, vidéos & schémas', icon: FolderOpen, action: go('resources') },
       { id: 'nav-ann', group: 'Navigation', title: 'Annonces', subtitle: 'Actualités en temps réel', icon: Megaphone, action: go('announcements') },
-      { id: 'nav-sync', group: 'Navigation', title: 'Sync-Rencontre', subtitle: 'Dates communes inter-filières', icon: Users, action: go('sync') },
-      { id: 'nav-nb', group: 'Navigation', title: 'Mon lien', subtitle: 'Espace lien personnel', icon: BookOpenCheck, action: go('notebook') },
+      { id: 'nav-sync', group: 'Navigation', title: 'Date de rencontre', subtitle: 'Dates communes inter-filières', icon: Users, action: go('sync') },
       { id: 'nav-cge', group: 'Navigation', title: 'CGE – U-AUBEN', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
-      { id: 'nav-focus', group: 'Navigation', title: 'Focus & Routine', subtitle: 'Minuteur Pomodoro, habitudes & journal', icon: Timer, action: go('focus') },
       {
         id: 'act-theme',
         group: 'Actions',
@@ -85,42 +78,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
         },
       },
     ];
-
-    const personalLinkItems: PaletteItem[] =
-      user && data.personalLinks?.notebookLmUrl?.startsWith('https://')
-        ? [
-            {
-              id: 'personal-link-main',
-              group: 'Mon lien',
-              title: 'Ouvrir mon lien personnel',
-              subtitle: 'Accès rapide privé',
-              icon: BookOpenCheck,
-              external: true,
-              action: () => {
-                window.open(data.personalLinks!.notebookLmUrl!, '_blank', 'noopener,noreferrer');
-                onClose();
-              },
-            },
-          ]
-        : [];
-
-    const courses: PaletteItem[] = data.courses.map((c) => ({
-      id: `crs-${c.id}`,
-      group: 'Cours',
-      title: c.subject,
-      subtitle: `${c.day} · ${c.startTime}–${c.endTime} · ${c.room}`,
-      icon: CalendarClock,
-      action: go('academic'),
-    }));
-
-    const evals: PaletteItem[] = data.evaluations.map((ev) => ({
-      id: `ev-${ev.id}`,
-      group: 'Évaluations',
-      title: ev.title,
-      subtitle: `${ev.subject} · Coef. ${ev.coefficient}`,
-      icon: GraduationCap,
-      action: go('academic'),
-    }));
 
     const tasks: PaletteItem[] = data.cgeTasks.map((t) => ({
       id: `tsk-${t.id}`,
@@ -144,7 +101,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       },
     }));
 
-    return [...nav, ...socialItems, ...personalLinkItems, ...evals, ...courses, ...tasks];
+    return [...nav, ...socialItems, ...tasks];
   }, [data, onNavigate, onClose, theme, toggleTheme]);
 
   const filtered = useMemo(() => {

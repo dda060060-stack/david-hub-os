@@ -415,7 +415,7 @@ export const CgeModule: React.FC = () => {
                     step={5}
                     value={p.progress}
                     onChange={(e) => updateCgeProject(p.id, { progress: Number(e.target.value) })}
-                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-fg/[0.12] accent-accent"
+                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-fg/[0.12] accent-brand-blue"
                   />
                 </div>
               </div>
@@ -644,7 +644,7 @@ export const CgeModule: React.FC = () => {
               onChange={(e) =>
                 setProjectForm({ ...projectForm, progress: Number(e.target.value) })
               }
-              className="h-2 w-full cursor-pointer accent-accent"
+              className="h-2 w-full cursor-pointer accent-brand-blue"
             />
           </div>
           <div>

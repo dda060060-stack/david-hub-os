@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Calendar,
   CalendarCheck2,
   Check,
   ChevronDown,
@@ -33,7 +32,6 @@ import {
   SYNC_HOURS,
   SYNC_START_HOUR,
   buildWhatsappRecap,
-  computeFreeSlotsFromCourses,
   computeSlotAvailability,
   computeTopCommonSlots,
   createMeetingRoom,
@@ -217,7 +215,7 @@ function formatAgendaHour(hour: number): string {
 }
 
 export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomCodeChange }) => {
-  const { user, data, isCloudAvailable, setAuthModalOpen } = useHub();
+  const { user, isCloudAvailable, setAuthModalOpen } = useHub();
   const isAdmin = user?.email === ADMIN_EMAIL;
 
   // Room selection state
@@ -604,24 +602,6 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     setParticipantMode('manual');
   };
 
-  const handleImportAcademic = () => {
-    if (!user) {
-      setAuthModalOpen(true);
-      return;
-    }
-    if (!data.courses || data.courses.length === 0) {
-      setSaveError('Votre planning Académique est vide. Ajoutez vos cours dans l’onglet Académique.');
-      return;
-    }
-    const free = computeFreeSlotsFromCourses(data.courses);
-    setSelectedSlots(new Set(free));
-    setParticipantMode('academic');
-    setSaveError(null);
-    setSaveMessage(
-      `${data.courses.length} cours convertis en indisponibilités. Ajustez si besoin puis enregistrez.`
-    );
-  };
-
   const resetAiScanner = () => {
     setAiPreviewUrl(null);
     setAiError(null);
@@ -840,7 +820,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
               Salle introuvable
             </h1>
             <p className="mx-auto mt-2 max-w-md text-sm text-fg-muted">
-              Aucune salle Sync-Rencontre ne correspond au code{' '}
+              Aucune salle Date de rencontre ne correspond au code{' '}
               <span className="font-mono text-fg-strong">{activeCode}</span>. Vérifiez le lien
               partagé ou créez une nouvelle salle.
             </p>
@@ -917,7 +897,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                 setAiError(null);
                 setAiPanelOpen(true);
               }}
-              className="hub-btn-orange px-3.5 py-2 text-xs"
+              className="hub-btn-blue px-3.5 py-2 text-xs"
             >
               <Plus className="h-3.5 w-3.5" />
               Importer / Scanner
@@ -1065,7 +1045,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                       }
                       className={
                         isThisValidated
-                          ? 'hub-btn-orange shrink-0 px-3 py-1.5 text-[11px]'
+                          ? 'inline-flex shrink-0 items-center justify-center rounded-full border border-brand-orange/70 bg-surface-deep px-3 py-1.5 text-[11px] font-semibold text-brand-orange transition-colors hover:border-brand-orange'
                           : 'hub-btn-blue shrink-0 px-3 py-1.5 text-[11px]'
                       }
                     >
@@ -1203,6 +1183,11 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   </details>
                 </div>
               )}
+
+              {/* Short obvious helper line above personal grid */}
+              <p className="text-[11px] text-fg-muted">
+                Cliquez sur les heures où vous êtes libre — ou scannez une photo de vos cours (IA).
+              </p>
 
               {/* Google Agenda Interactive Week Grid (Merged Blocks) */}
               <div className="overflow-x-auto rounded-xl border border-black/[0.07] bg-white select-none dark:border-white/[0.06] dark:bg-[#101012]">
@@ -1386,7 +1371,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   Meilleur
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-[2px] bg-brand-orange" />
+                  <span className="h-2 w-2 rounded-[2px] border-[1.5px] border-brand-orange bg-white dark:bg-[#18181B]" />
                   Validé
                 </span>
               </div>
@@ -1483,7 +1468,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                               inspectedCell.hour < block.endHour;
                             const blockClass =
                               block.kind === 'validated'
-                                ? 'bg-brand-orange text-white font-semibold'
+                                ? 'border-[1.5px] border-brand-orange bg-white text-brand-orange font-semibold dark:bg-[#18181B]'
                                 : block.kind === 'best'
                                   ? 'bg-brand-blue text-white font-semibold'
                                   : 'bg-[#E7E3DC] text-[#27272A] dark:bg-[#242428] dark:text-[#E4E4E7]';
@@ -1542,7 +1527,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                         {blocks.map((block) => {
                           const barClass =
                             block.kind === 'validated'
-                              ? 'bg-brand-orange text-white font-semibold'
+                              ? 'border-[1.5px] border-brand-orange bg-white text-brand-orange font-semibold dark:bg-[#18181B]'
                               : block.kind === 'best'
                                 ? 'bg-brand-blue text-white font-semibold'
                                 : 'bg-[#E7E3DC] text-[#27272A] dark:bg-[#242428] dark:text-[#E4E4E7]';
@@ -1730,18 +1715,6 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                   <button
                     type="button"
                     onClick={() => {
-                      handleImportAcademic();
-                      setAiPanelOpen(false);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-full border border-black/12 bg-black/[0.04] px-4 py-2 text-xs font-medium text-fg-strong transition-colors hover:bg-black/[0.09] dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.09]"
-                  >
-                    <Calendar className="h-3.5 w-3.5" />
-                    Planning Académique
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
                       applyShortcut('evenings');
                       setAiPanelOpen(false);
                     }}
@@ -1908,7 +1881,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       {/* Header */}
       <div className="flex flex-col gap-4 border-b border-line pb-8 md:flex-row md:items-end md:justify-between">
         <div className="space-y-2">
-          <span className="hub-chip font-mono">Sync-Rencontre · V1</span>
+          <span className="hub-chip font-mono">Date de rencontre</span>
           <h1 className="font-display text-4xl font-extrabold tracking-tight text-fg-strong sm:text-5xl">
             Trouver une date commune.
           </h1>
@@ -1984,7 +1957,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-xl font-bold text-fg-strong">
-            {isAdmin ? 'Toutes les salles Sync' : 'Mes salles créées'}
+            {isAdmin ? 'Toutes les salles' : 'Mes salles créées'}
           </h2>
           {user && (
             <span className="hub-chip font-mono">{myRooms.length}</span>
@@ -2064,7 +2037,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Créer une salle Sync-Rencontre"
+        title="Créer une salle — Date de rencontre"
         subtitle="Un lien unique partageable sur WhatsApp sera généré automatiquement."
         maxWidthClass="max-w-lg"
       >

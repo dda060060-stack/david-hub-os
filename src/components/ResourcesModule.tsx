@@ -481,7 +481,7 @@ export const ResourcesModule: React.FC = () => {
                 onClick={() => setActiveCategory(cat)}
                 className={`rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
                   active
-                    ? 'border-brand-orange bg-brand-orange text-white'
+                    ? 'border-brand-blue bg-brand-blue text-white'
                     : 'border-line bg-surface-deep text-fg-muted hover:text-fg-strong'
                 }`}
               >

@@ -92,7 +92,7 @@
     @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-fg-strong px-5 py-2.5 text-sm font-semibold text-ink hover:bg-fg disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  /* Brand blue CTA (Focus & primary actions — solid flat, zero gradient) */
+  /* Brand blue CTA (primary actions — solid flat, zero gradient) */
   .hub-btn-brand,
   .hub-btn-blue {
     @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50;
@@ -102,17 +102,12 @@
     background-color: rgb(var(--brand-blue-hover));
   }
 
-  /* Brand orange CTA (featured secondary action — solid flat, zero gradient) */
-  .hub-btn-orange {
-    @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .hub-btn-orange:hover {
-    background-color: rgb(var(--brand-orange-hover));
-  }
-
-  /* Solid brand status badges */
+  /* Orange highlight badge: neutral surface + orange text & thin border (zero orange fill) */
   .hub-chip-orange {
-    @apply inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-brand-orange/60 bg-[#18181B] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-brand-orange;
+  }
+  [data-theme='light'] .hub-chip-orange {
+    @apply bg-white text-brand-orange;
   }
   .hub-chip-blue {
     @apply inline-flex items-center gap-1.5 rounded-full bg-brand-blue px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white;

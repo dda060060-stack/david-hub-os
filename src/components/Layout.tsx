@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { TabId } from '../types';
 import { useHub } from '../context/HubContext';
-import { useTimer } from '../context/TimerContext';
 import { useTheme } from '../context/ThemeContext';
 import { AuthModal } from './AuthModal';
 import { Modal } from './Modal';
@@ -33,13 +32,10 @@ interface LayoutProps {
 
 const NAV_ITEMS: { id: TabId; label: string }[] = [
   { id: 'dashboard', label: 'Accueil' },
-  { id: 'academic', label: 'Académique' },
   { id: 'resources', label: 'Ressources' },
   { id: 'announcements', label: 'Annonces' },
-  { id: 'sync', label: 'Sync' },
-  { id: 'notebook', label: 'Mon lien' },
+  { id: 'sync', label: 'Date de rencontre' },
   { id: 'cge', label: 'CGE' },
-  { id: 'focus', label: 'Focus' },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children }) => {
@@ -52,7 +48,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
     exportBackup,
     importBackup,
   } = useHub();
-  const { isRunning, formatted } = useTimer();
   const { theme, toggleTheme, gridEnabled, toggleGrid } = useTheme();
   const [resetOpen, setResetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -187,11 +182,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                   }`}
                 >
                   {item.label}
-                  {item.id === 'focus' && isRunning && (
-                    <span className="ml-1.5 font-mono text-[11px] text-fg-muted tabular-nums">
-                      {formatted}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -239,10 +229,19 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
 
             <button
               type="button"
-              onClick={() => navigate('focus')}
+              onClick={() => setAuthModalOpen(true)}
               className="hub-btn-blue hidden h-9 shrink-0 whitespace-nowrap px-4 py-0 text-[13px] sm:inline-flex"
             >
-              {isRunning ? formatted : 'Session Focus'}
+              {user ? (
+                <>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold uppercase">
+                    {(user.displayName || user.email || 'U').charAt(0)}
+                  </span>
+                  Mon compte
+                </>
+              ) : (
+                'Se connecter'
+              )}
             </button>
 
             {/* Mobile Hamburger (exact Koda 2-bar toggle) */}

@@ -1,22 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
-  Pause,
-  Play,
-  RotateCcw,
+  Cpu,
+  FolderOpen,
+  Megaphone,
+  Users,
 } from 'lucide-react';
-import { DAYS_OF_WEEK, TabId } from '../types';
+import { TabId } from '../types';
 import { useHub } from '../context/HubContext';
-import { useTimer } from '../context/TimerContext';
-import {
-  computeHabitStreak,
-  formatFrenchDate,
-  formatLongDate,
-  getCountdown,
-  getFrenchDayName,
-  getTodayKey,
-  timeToMinutes,
-} from '../utils/date';
+import { formatFrenchDate, formatLongDate } from '../utils/date';
 import { SpotlightCard } from './SpotlightCard';
 import { RevealOnScroll } from './RevealOnScroll';
 import { OFFICIAL_SOCIALS } from '../config/socials';
@@ -25,85 +17,67 @@ interface DashboardProps {
   onNavigate: (tab: TabId) => void;
 }
 
+const QUICK_ACCESS_CARDS: {
+  id: TabId;
+  title: string;
+  subtitle: string;
+  description: string;
+  Icon: React.FC<{ className?: string }>;
+}[] = [
+  {
+    id: 'resources',
+    title: 'Ressources',
+    subtitle: 'Bibliothèque',
+    description: 'Cours PDF, projets électroniques, schémas techniques et tutoriels vidéo.',
+    Icon: FolderOpen,
+  },
+  {
+    id: 'announcements',
+    title: 'Annonces',
+    subtitle: 'Actualités',
+    description: 'Mises à jour, informations importantes et événements en temps réel.',
+    Icon: Megaphone,
+  },
+  {
+    id: 'sync',
+    title: 'Date de rencontre',
+    subtitle: 'Planification',
+    description: 'Trouvez rapidement un créneau commun entre filières, clubs et universités.',
+    Icon: Users,
+  },
+  {
+    id: 'cge',
+    title: 'CGE – U-AUBEN',
+    subtitle: 'Club',
+    description: 'Projets en cours, tâches Kanban, réunions et comptes-rendus du club.',
+    Icon: Cpu,
+  },
+];
+
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
-  const { data, user, setAuthModalOpen } = useHub();
-  const timer = useTimer();
+  const { data } = useHub();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30000);
+    const id = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(id);
   }, []);
 
-  const todayKey = getTodayKey();
   const currentDate = new Date(now);
-  const currentDay = getFrenchDayName(currentDate);
-  const currentMinutes = currentDate.getHours() * 60 + currentDate.getMinutes();
-
-  const nextCourse = useMemo(() => {
-    if (data.courses.length === 0) return null;
-    if (currentDay) {
-      const todayCourses = data.courses
-        .filter((c) => c.day === currentDay)
-        .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-      const ongoingOrUpcoming = todayCourses.find((c) => timeToMinutes(c.endTime) > currentMinutes);
-      if (ongoingOrUpcoming) {
-        return {
-          course: ongoingOrUpcoming,
-          isToday: true,
-          isOngoing: timeToMinutes(ongoingOrUpcoming.startTime) <= currentMinutes,
-        };
-      }
-    }
-    const startIdx = currentDay ? DAYS_OF_WEEK.indexOf(currentDay) : -1;
-    for (let offset = 1; offset <= 7; offset += 1) {
-      const day = DAYS_OF_WEEK[(startIdx + offset) % DAYS_OF_WEEK.length];
-      const dayCourses = data.courses
-        .filter((c) => c.day === day)
-        .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-      if (dayCourses.length > 0) {
-        return { course: dayCourses[0], isToday: false, isOngoing: false };
-      }
-    }
-    return null;
-  }, [data.courses, currentDay, currentMinutes]);
-
-  const nextEvaluation = useMemo(() => {
-    return (
-      data.evaluations
-        .filter((e) => e.status !== 'rendu' && new Date(e.dueDate).getTime() > now)
-        .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())[0] ?? null
-    );
-  }, [data.evaluations, now]);
-
-  const evalCountdown = nextEvaluation ? getCountdown(nextEvaluation.dueDate, now) : null;
 
   const priorityCgeTasks = useMemo(() => {
     const rank = { haute: 0, moyenne: 1, basse: 2 };
     return data.cgeTasks
       .filter((t) => t.status !== 'terminee')
       .sort((a, b) => rank[a.priority] - rank[b.priority])
-      .slice(0, 4);
+      .slice(0, 5);
   }, [data.cgeTasks]);
 
-  const habitTodayCompleted = (data.habitLogs[todayKey]?.completedIds ?? []).filter((id) =>
-    data.habits.some((h) => h.id === id)
-  ).length;
-  const habitRatio = data.habits.length > 0 ? habitTodayCompleted / data.habits.length : 0;
-  const focusToday = data.focusSessions.filter((s) => s.date === todayKey);
-  const focusRatio = Math.min(1, focusToday.length / 2);
-  const journalToday = data.journalEntries.some((j) => j.date === todayKey);
-  const regularityScore = Math.round(habitRatio * 60 + focusRatio * 25 + (journalToday ? 15 : 0));
-  const streak = useMemo(
-    () => computeHabitStreak(data.habits, data.habitLogs),
-    [data.habits, data.habitLogs]
-  );
-
-  const savedPersonalLink = user ? (data.personalLinks?.notebookLmUrl?.trim() ?? '') : '';
+  const activeProjectsCount = data.cgeProjects.filter((p) => p.status === 'actif').length;
 
   return (
-    <div className="space-y-12 animate-appear">
-      {/* Hero Section (Koda restrained composition + official 16:9 cover) */}
+    <div className="space-y-10 animate-appear">
+      {/* Hero Section */}
       <section className="space-y-6 border-b border-line pb-10">
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 max-w-2xl">
@@ -111,21 +85,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               {formatLongDate(currentDate)}
             </p>
             <h1 className="hero-stagger-2 font-display mt-3 text-[clamp(2rem,1.2rem+3vw,3.75rem)] font-extrabold leading-[0.95] tracking-[-0.03em] text-fg-strong">
-              Apprendre. Structurer. Avancer.
+              Apprendre. Collaborer. Avancer.
             </h1>
             <p className="hero-stagger-3 mt-4 max-w-[56ch] text-base leading-relaxed text-fg-muted sm:text-lg">
-              Poste de pilotage personnel Hub TechGenie — emploi du temps, espace Mon lien,
-              projets CGE U-AUBEN et concentration.
+              Portail Hub TechGenie — ressources techniques, annonces, planification de rencontres
+              et espace CGE U-AUBEN.
             </p>
           </div>
           <div className="hero-stagger-3 flex shrink-0 flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onNavigate('focus')}
-              className="hub-btn-brand"
+              onClick={() => onNavigate('sync')}
+              className="hub-btn-blue"
             >
-              <Play className="h-4 w-4" />
-              Session Focus
+              <Users className="h-4 w-4" />
+              Date de rencontre
             </button>
             <button
               type="button"
@@ -170,131 +144,46 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* KPI Bento Row (exact monochrome Koda surfaces, zero pastel pills) */}
+      {/* Quick Access Cards */}
       <RevealOnScroll>
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <SpotlightCard
-            as="button"
-            type="button"
-            onClick={() => onNavigate('academic')}
-            className="p-6 text-left"
-          >
-            <p className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-              Prochain cours
-            </p>
-            {nextCourse ? (
-              <div className="mt-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  {nextCourse.isOngoing && <span className="hub-chip-solid">En cours</span>}
-                  <span className="font-mono text-[11px] text-fg-muted">
-                    {nextCourse.isToday ? "Aujourd'hui" : nextCourse.course.day} ·{' '}
-                    {nextCourse.course.startTime}–{nextCourse.course.endTime}
-                  </span>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {QUICK_ACCESS_CARDS.map(({ id, title, subtitle, description, Icon }) => (
+            <SpotlightCard
+              key={id}
+              as="button"
+              type="button"
+              onClick={() => onNavigate(id)}
+              className="flex flex-col justify-between p-6 text-left"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="hub-chip">{subtitle}</span>
+                  <Icon className="h-4 w-4 text-fg-subtle" />
                 </div>
-                <h2 className="mt-2 truncate text-base font-semibold tracking-tight text-fg-strong">
-                  {nextCourse.course.subject}
-                </h2>
-                <p className="mt-1 truncate text-xs text-fg-muted">
-                  {nextCourse.course.room}
-                  {nextCourse.course.teacher && ` · ${nextCourse.course.teacher}`}
-                </p>
+                <h2 className="mt-4 text-lg font-bold tracking-tight text-fg-strong">{title}</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{description}</p>
               </div>
-            ) : (
-              <p className="mt-4 text-sm text-fg-subtle">Aucun cours planifié.</p>
-            )}
-          </SpotlightCard>
-
-          <SpotlightCard
-            as="button"
-            type="button"
-            onClick={() => onNavigate('academic')}
-            className="p-6 text-left"
-          >
-            <p className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-              Prochaine évaluation
-            </p>
-            {nextEvaluation && evalCountdown ? (
-              <div className="mt-4">
-                <p className="font-display text-3xl font-extrabold tracking-tight text-fg-strong tabular-nums">
-                  {evalCountdown.label}
-                </p>
-                <h2 className="mt-1.5 truncate text-sm font-semibold text-fg">
-                  {nextEvaluation.title}
-                </h2>
-                <p className="mt-1 truncate font-mono text-[11px] text-fg-muted">
-                  {nextEvaluation.subject} · Coef. {nextEvaluation.coefficient}
-                </p>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-fg-muted">Aucune échéance.</p>
-            )}
-          </SpotlightCard>
-
-          <SpotlightCard
-            as="button"
-            type="button"
-            onClick={() => onNavigate('focus')}
-            className="p-6 text-left"
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-                Régularité
-              </p>
-              <span className="hub-chip">{streak}j</span>
-            </div>
-            <div className="mt-4">
-              <p className="font-display text-3xl font-extrabold tracking-tight text-fg-strong tabular-nums">
-                {regularityScore}%
-              </p>
-              <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-fg/10">
-                <div
-                  className="h-full rounded-full bg-fg-strong transition-all duration-500 ease-koda-out"
-                  style={{ width: `${regularityScore}%` }}
-                />
-              </div>
-              <p className="mt-2 font-mono text-[11px] text-fg-muted">
-                {habitTodayCompleted}/{data.habits.length} habitudes · {focusToday.length} focus
-              </p>
-            </div>
-          </SpotlightCard>
-
-          <SpotlightCard
-            as="button"
-            type="button"
-            onClick={() => onNavigate('notebook')}
-            className="p-6 text-left"
-          >
-            <p className="font-mono text-[11px] uppercase tracking-wider text-fg-subtle">
-              Mon lien
-            </p>
-            <div className="mt-4">
-              <p className="font-display text-2xl font-extrabold tracking-tight text-fg-strong">
-                {user ? (savedPersonalLink ? 'Enregistré' : 'Non défini') : 'Privé'}
-              </p>
-              <p className="mt-2 font-mono text-[11px] text-fg-muted">
-                {user
-                  ? savedPersonalLink
-                    ? 'Accès rapide prêt'
-                    : 'Ajouter votre lien'
-                  : 'Connexion requise'}
-              </p>
-            </div>
-          </SpotlightCard>
+              <span className="mt-5 inline-flex items-center gap-1 font-mono text-[11px] text-brand-blue">
+                Ouvrir
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </span>
+            </SpotlightCard>
+          ))}
         </section>
       </RevealOnScroll>
 
-      {/* Main Asymmetric Split (exact Koda 7 / 5 layout) */}
-      <RevealOnScroll>
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Left: Tâches prioritaires CGE */}
-          <SpotlightCard as="div" className="p-6 lg:col-span-7">
+      {/* CGE Priority Tasks Summary */}
+      <RevealOnScroll delayMs={60}>
+        <section>
+          <SpotlightCard as="div" className="p-6">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-line pb-4">
               <div>
                 <h2 className="text-lg font-semibold tracking-tight text-fg-strong">
                   Tâches prioritaires CGE – U-AUBEN
                 </h2>
                 <p className="mt-0.5 font-mono text-[11px] text-fg-subtle">
-                  {data.cgeProjects.filter((p) => p.status === 'actif').length} projets actifs
+                  {activeProjectsCount} projet{activeProjectsCount > 1 ? 's' : ''} actif
+                  {activeProjectsCount > 1 ? 's' : ''}
                 </p>
               </div>
               <button
@@ -324,7 +213,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={
-                              task.priority === 'haute' ? 'hub-chip-solid' : 'hub-chip'
+                              task.priority === 'haute' ? 'hub-chip-orange' : 'hub-chip'
                             }
                           >
                             {task.priority}
@@ -345,157 +234,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   );
                 })}
               </div>
-            )}
-          </SpotlightCard>
-
-          {/* Right: Compact Focus Timer */}
-          <SpotlightCard as="div" className="flex flex-col justify-between p-6 lg:col-span-5">
-            <div>
-              <div className="flex items-center justify-between border-b border-line pb-4">
-                <h2 className="text-lg font-semibold tracking-tight text-fg-strong">
-                  Minuteur Focus
-                </h2>
-                <span className={timer.phase === 'focus' ? 'hub-chip-solid' : 'hub-chip'}>
-                  {timer.phase === 'focus' ? 'Focus' : 'Pause'}
-                </span>
-              </div>
-
-              <div className="my-10 text-center">
-                <div className="font-display text-6xl font-extrabold tracking-[-0.04em] text-fg-strong tabular-nums">
-                  {timer.formatted}
-                </div>
-                <p className="mt-2 truncate font-mono text-xs text-fg-muted">
-                  {timer.subject || 'Session libre'}
-                </p>
-                <div className="mx-auto mt-5 h-1 w-full max-w-[240px] overflow-hidden rounded-full bg-fg/10">
-                  <div
-                    className="h-full rounded-full bg-fg-strong transition-all duration-500 ease-koda-out"
-                    style={{ width: `${timer.progress}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={timer.toggle} className="hub-btn-primary flex-1">
-                {timer.isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                {timer.isRunning ? 'Pause' : 'Démarrer'}
-              </button>
-              <button
-                type="button"
-                onClick={timer.reset}
-                className="hub-btn-secondary px-3"
-                title="Réinitialiser"
-                aria-label="Réinitialiser le minuteur"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-            </div>
-          </SpotlightCard>
-        </section>
-      </RevealOnScroll>
-
-      {/* Bottom Asymmetric Row: NotebookLM + Cap & Confiance en soi */}
-      <RevealOnScroll delayMs={60}>
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <SpotlightCard as="div" className="p-6 lg:col-span-7">
-            <div className="mb-4 flex items-center justify-between border-b border-line pb-4">
-              <h2 className="text-lg font-semibold tracking-tight text-fg-strong">
-                Mon lien personnel
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate('notebook')}
-                className="link-arrow inline-flex items-center gap-1 border-b border-line-strong pb-0.5 text-xs font-medium text-fg transition-colors hover:border-fg-strong"
-              >
-                Gérer
-                <ArrowUpRight className="link-arrow-icon h-3.5 w-3.5" />
-              </button>
-            </div>
-            {!user ? (
-              <div className="hub-subcard flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-fg-muted">
-                  Connectez-vous pour enregistrer votre lien personnel.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="hub-btn-primary shrink-0 py-2 text-xs"
-                >
-                  Se connecter
-                </button>
-              </div>
-            ) : savedPersonalLink ? (
-              <div className="hub-subcard flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <span className="hub-chip-solid">Privé</span>
-                  <p className="mt-2 text-sm text-fg-muted">
-                    Votre lien personnel est prêt et accessible en un clic.
-                  </p>
-                </div>
-                <a
-                  href={savedPersonalLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hub-btn-primary shrink-0"
-                >
-                  Ouvrir mon lien
-                  <ArrowUpRight className="h-4 w-4" />
-                </a>
-              </div>
-            ) : (
-              <div className="hub-subcard flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-fg-muted">
-                  Aucun lien enregistré pour le moment.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('notebook')}
-                  className="hub-btn-secondary shrink-0 py-2 text-xs"
-                >
-                  Ajouter mon lien
-                </button>
-              </div>
-            )}
-          </SpotlightCard>
-
-          <SpotlightCard as="div" className="p-6 lg:col-span-5">
-            <div className="mb-4 flex items-center justify-between border-b border-line pb-4">
-              <h2 className="text-lg font-semibold tracking-tight text-fg-strong">
-                Cap &amp; Confiance en soi
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate('focus')}
-                className="link-arrow inline-flex items-center gap-1 border-b border-line-strong pb-0.5 text-xs font-medium text-fg transition-colors hover:border-fg-strong"
-              >
-                Journaliser
-                <ArrowUpRight className="link-arrow-icon h-3.5 w-3.5" />
-              </button>
-            </div>
-            {data.journalEntries[0] ? (
-              <div className="hub-subcard space-y-4 p-4">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-subtle">
-                    Dernière victoire · {formatFrenchDate(data.journalEntries[0].date)}
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-fg">
-                    {data.journalEntries[0].victory}
-                  </p>
-                </div>
-                <div className="border-t border-line pt-3">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-subtle">
-                    Objectif n°1 suivant
-                  </p>
-                  <p className="mt-1.5 text-sm font-medium text-fg-strong">
-                    {data.journalEntries[0].tomorrowGoal}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm text-fg-muted">
-                Écrivez votre première entrée dans le journal.
-              </p>
             )}
           </SpotlightCard>
         </section>
