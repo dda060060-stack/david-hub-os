@@ -459,8 +459,22 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         <FooterCircuit />
 
         <div className="shell flex flex-col gap-2 border-t border-line py-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-mono">Hub TechGenie · David HUB OS · CGE U-AUBEN</p>
-          <p className="font-mono">© {new Date().getFullYear()} Tous droits réservés.</p>
+          <p className="font-mono">Hub TechGenie · CGE U-AUBEN</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <a
+              href="/confidentialite"
+              onClick={(e) => {
+                e.preventDefault();
+                window.history.pushState({}, '', '/confidentialite');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="font-mono transition-colors hover:text-fg-strong"
+            >
+              Confidentialité
+            </a>
+            <p className="font-mono">© {new Date().getFullYear()} Tous droits réservés.</p>
+          </div>
         </div>
       </footer>
 

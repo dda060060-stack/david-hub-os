@@ -443,6 +443,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
                 {mode === 'signin' ? 'Créer un compte' : 'Se connecter'}
               </button>
             </p>
+
+            <p className="text-center text-[11px] text-fg-subtle">
+              En continuant, vous acceptez notre{' '}
+              <a
+                href="/confidentialite"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onClose();
+                  window.history.pushState({}, '', '/confidentialite');
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="underline underline-offset-2 transition-colors hover:text-fg-strong"
+              >
+                politique de confidentialité
+              </a>
+              .
+            </p>
           </div>
         )}
       </div>

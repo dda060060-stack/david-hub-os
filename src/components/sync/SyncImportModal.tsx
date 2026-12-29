@@ -5,6 +5,7 @@ interface SyncImportModalProps {
   open: boolean;
   onClose: () => void;
   aiScanning: boolean;
+  aiCooldownSec: number;
   aiPreviewUrl: string | null;
   aiError: string | null;
   aiNotes: string | null;
@@ -17,6 +18,7 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
   open,
   onClose,
   aiScanning,
+  aiCooldownSec,
   aiPreviewUrl,
   aiError,
   aiNotes,
@@ -26,6 +28,7 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
 }) => {
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scanBlocked = aiScanning || aiCooldownSec > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -98,12 +101,12 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
           <div className="flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
-              disabled={aiScanning}
+              disabled={scanBlocked}
               onClick={() => fileInputRef.current?.click()}
               className="hub-btn-blue px-4 py-2 text-xs"
             >
               <ScanLine className="h-3.5 w-3.5" />
-              Scanner (IA)
+              {aiCooldownSec > 0 ? `Patientez (${aiCooldownSec}s)` : 'Scanner (IA)'}
             </button>
 
             <button
@@ -159,20 +162,21 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
           {!aiPreviewUrl ? (
             <button
               type="button"
-              disabled={aiScanning}
+              disabled={scanBlocked}
               onClick={() => fileInputRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault();
-                setDragging(true);
+                if (!scanBlocked) setDragging(true);
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => {
                 e.preventDefault();
                 setDragging(false);
+                if (scanBlocked) return;
                 const file = e.dataTransfer.files?.[0];
                 if (file) onProcessFile(file);
               }}
-              className={`flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-8 text-center transition-colors sm:p-10 ${
+              className={`flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-8 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:p-10 ${
                 dragging
                   ? 'border-fg-strong bg-black/[0.05] dark:bg-white/[0.06]'
                   : 'border-black/15 bg-black/[0.02] hover:border-black/30 hover:bg-black/[0.04] dark:border-white/15 dark:bg-white/[0.02] dark:hover:border-white/30 dark:hover:bg-white/[0.04]'

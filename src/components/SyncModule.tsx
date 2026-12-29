@@ -126,10 +126,18 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   // AI schedule scanner modal state
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiScanning, setAiScanning] = useState(false);
+  const [aiCooldownSec, setAiCooldownSec] = useState(0);
   const [aiPreviewUrl, setAiPreviewUrl] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiNotes, setAiNotes] = useState<string | null>(null);
   const [aiDetectedSlots, setAiDetectedSlots] = useState<DetectedBusySlot[] | null>(null);
+
+  // Decrement 8s anti-spam cooldown timer
+  useEffect(() => {
+    if (aiCooldownSec <= 0) return;
+    const t = window.setTimeout(() => setAiCooldownSec((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [aiCooldownSec]);
 
   // Keep synced with URL deep-link changes
   useEffect(() => {
@@ -417,6 +425,10 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   };
 
   const processScheduleFile = useCallback(async (file: File) => {
+    if (aiCooldownSec > 0) {
+      setAiError(`Veuillez patienter ${aiCooldownSec}s avant de lancer un nouveau scan.`);
+      return;
+    }
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setAiError('Format non supporté. Choisissez une capture PNG, JPEG ou WebP.');
       return;
@@ -426,6 +438,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     setAiNotes(null);
     setAiDetectedSlots(null);
     setAiScanning(true);
+    setAiCooldownSec(8);
     setSaveError(null);
 
     try {
@@ -499,7 +512,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     } finally {
       setAiScanning(false);
     }
-  }, []);
+  }, [aiCooldownSec]);
 
   const restrictToDaytime = () => {
     setSelectedSlots((prev) => {
@@ -743,6 +756,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
         open={aiModalOpen}
         onClose={() => setAiModalOpen(false)}
         aiScanning={aiScanning}
+        aiCooldownSec={aiCooldownSec}
         aiPreviewUrl={aiPreviewUrl}
         aiError={aiError}
         aiNotes={aiNotes}

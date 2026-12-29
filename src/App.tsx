@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { TabId } from './types';
 import { ThemeProvider } from './context/ThemeContext';
 import { HubProvider } from './context/HubContext';
@@ -6,6 +6,7 @@ import { TimerProvider } from './context/TimerContext';
 import { Layout } from './components/Layout';
 import { Preloader } from './components/Preloader';
 import { Dashboard } from './components/Dashboard';
+import { PrivacyPolicy } from './components/PrivacyPolicy';
 
 /*
  * Modules personnels volontairement désactivés du routage public pour le moment
@@ -49,8 +50,12 @@ const TabFallback: React.FC = () => (
 );
 
 const AppShell: React.FC = () => {
+  const [isPrivacyRoute, setIsPrivacyRoute] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.location.pathname === '/confidentialite'
+  );
+
   const initialSyncCode =
-    typeof window !== 'undefined'
+    typeof window !== 'undefined' && !isPrivacyRoute
       ? new URLSearchParams(window.location.search).get('sync')?.trim().toUpperCase() || null
       : null;
 
@@ -59,8 +64,29 @@ const AppShell: React.FC = () => {
   );
   const [syncRoomCode, setSyncRoomCode] = useState<string | null>(initialSyncCode);
 
+  useEffect(() => {
+    const onPopState = () => {
+      setIsPrivacyRoute(window.location.pathname === '/confidentialite');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const goHomeFromPrivacy = () => {
+    if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', '/');
+    }
+    setIsPrivacyRoute(false);
+    setActiveTab('dashboard');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleTabChange = (tab: TabId) => {
     const safeTab: TabId = ACTIVE_TABS.has(tab) ? tab : 'dashboard';
+    if (isPrivacyRoute && typeof window !== 'undefined') {
+      window.history.pushState({}, '', '/');
+      setIsPrivacyRoute(false);
+    }
     setActiveTab(safeTab);
     if (safeTab !== 'sync' && typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -76,16 +102,22 @@ const AppShell: React.FC = () => {
 
   return (
     <Layout activeTab={renderedTab} onTabChange={handleTabChange}>
-      {renderedTab === 'dashboard' && <Dashboard onNavigate={handleTabChange} />}
-      {renderedTab !== 'dashboard' && (
-        <Suspense fallback={<TabFallback />}>
-          {renderedTab === 'resources' && <ResourcesModule />}
-          {renderedTab === 'announcements' && <AnnouncementsModule />}
-          {renderedTab === 'cge' && <CgeModule />}
-          {renderedTab === 'sync' && (
-            <SyncModule initialRoomCode={syncRoomCode} onRoomCodeChange={setSyncRoomCode} />
+      {isPrivacyRoute ? (
+        <PrivacyPolicy onBackHome={goHomeFromPrivacy} />
+      ) : (
+        <>
+          {renderedTab === 'dashboard' && <Dashboard onNavigate={handleTabChange} />}
+          {renderedTab !== 'dashboard' && (
+            <Suspense fallback={<TabFallback />}>
+              {renderedTab === 'resources' && <ResourcesModule />}
+              {renderedTab === 'announcements' && <AnnouncementsModule />}
+              {renderedTab === 'cge' && <CgeModule />}
+              {renderedTab === 'sync' && (
+                <SyncModule initialRoomCode={syncRoomCode} onRoomCodeChange={setSyncRoomCode} />
+              )}
+            </Suspense>
           )}
-        </Suspense>
+        </>
       )}
     </Layout>
   );

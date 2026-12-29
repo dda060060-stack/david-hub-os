@@ -5,6 +5,67 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 // ~2 Mo decoded binary is ~2.76 MB in base64 characters
 const MAX_BASE64_LENGTH = 2_800_000;
 
+// Lightweight per-instance anti-spam rate limiter (max 6 req/min and 20 req/hour per IP).
+// NOTE: This in-memory limiter protects a single warm serverless instance; it does not replace
+// a distributed store (e.g. Vercel KV / Upstash Redis) under high multi-region traffic.
+const RATE_LIMIT_MINUTE_MAX = 6;
+const RATE_LIMIT_HOUR_MAX = 20;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+const ipHits = new Map<string, number[]>();
+
+function isAllowedOrigin(headerValue: string | undefined): boolean {
+  if (!headerValue) return true; // allow absent Origin/Referer (e.g. direct test clients)
+  try {
+    const parsed = new URL(headerValue);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'david-hub-os.vercel.app' ||
+      host === 'localhost' ||
+      host === '127.0.0.1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function getClientIp(req: VercelRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = Array.isArray(fwd) ? fwd[0] : fwd;
+  if (raw && typeof raw === 'string') {
+    const first = raw.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const prev = (ipHits.get(ip) ?? []).filter((ts) => now - ts < HOUR_MS);
+  const lastMinute = prev.filter((ts) => now - ts < MINUTE_MS);
+
+  if (lastMinute.length >= RATE_LIMIT_MINUTE_MAX) {
+    ipHits.set(ip, prev);
+    const oldest = lastMinute[0] ?? now;
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((MINUTE_MS - (now - oldest)) / 1000)),
+    };
+  }
+  if (prev.length >= RATE_LIMIT_HOUR_MAX) {
+    ipHits.set(ip, prev);
+    const oldest = prev[0] ?? now;
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((HOUR_MS - (now - oldest)) / 1000)),
+    };
+  }
+
+  prev.push(now);
+  ipHits.set(ip, prev);
+  return { allowed: true };
+}
+
 interface RawBusySlot {
   dayIndex?: unknown;
   startHour?: unknown;
@@ -82,6 +143,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Méthode non autorisée. Utilisez POST.' });
+  }
+
+  const originHeader =
+    (typeof req.headers.origin === 'string' ? req.headers.origin : undefined) ||
+    (typeof req.headers.referer === 'string' ? req.headers.referer : undefined);
+  if (!isAllowedOrigin(originHeader)) {
+    return res.status(403).json({ error: 'Origine non autorisée.' });
+  }
+
+  const rate = checkRateLimit(getClientIp(req));
+  if (!rate.allowed) {
+    if (rate.retryAfterSec) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+    }
+    return res.status(429).json({
+      error:
+        'Trop de scans en peu de temps. Patientez quelques instants ou cochez vos disponibilités manuellement.',
+    });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
