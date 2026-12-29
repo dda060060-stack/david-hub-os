@@ -166,7 +166,7 @@ export const AcademicModule: React.FC = () => {
       <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="font-display flex items-center gap-2.5 text-2xl font-extrabold text-fg-strong">
-            <CalendarClock className="h-6 w-6 shrink-0 text-accent" />
+            <CalendarClock className="h-6 w-6 shrink-0 text-fg-strong" />
             <span className="truncate">Académique</span>
           </h1>
           <p className="mt-1 text-sm text-fg-muted">
@@ -230,7 +230,7 @@ export const AcademicModule: React.FC = () => {
                 onClick={() => setSelectedDayFilter(day)}
                 className={`rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
                   selectedDayFilter === day
-                    ? 'border-accent/40 bg-accent/15 text-accent'
+                    ? 'border-fg-strong bg-fg-strong text-ink'
                     : 'border-line text-fg-muted hover:text-fg-strong'
                 }`}
               >
@@ -270,7 +270,7 @@ export const AcademicModule: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openNewCourse(day)}
-                    className="rounded-full p-1 text-fg-muted transition-colors hover:bg-fg/[0.08] hover:text-accent"
+                    className="rounded-full p-1 text-fg-muted transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
                     title={`Ajouter un cours le ${day}`}
                     aria-label={`Ajouter un cours le ${day}`}
                   >
@@ -307,7 +307,7 @@ export const AcademicModule: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => deleteCourse(c.id)}
-                                className="rounded-full p-1 text-fg-muted hover:bg-danger/15 hover:text-danger"
+                                className="rounded-full p-1 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
                                 title="Supprimer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -318,7 +318,7 @@ export const AcademicModule: React.FC = () => {
                           <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-fg-muted">
                             {c.room && (
                               <span className="inline-flex items-center gap-1">
-                                <MapPin className="h-3 w-3 text-accent" />
+                                <MapPin className="h-3 w-3 text-fg-subtle" />
                                 {c.room}
                               </span>
                             )}
@@ -367,10 +367,10 @@ export const AcademicModule: React.FC = () => {
                       onClick={() => cycleEvalStatus(ev)}
                       className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors ${
                         ev.status === 'rendu'
-                          ? 'border-success/40 bg-success/15 text-success'
+                          ? 'border-fg/15 bg-fg/[0.04] text-fg-strong'
                           : ev.status === 'en_cours'
-                            ? 'border-accent/40 bg-accent/15 text-accent'
-                            : 'border-line-strong bg-surface-deep text-fg-muted hover:border-accent/45'
+                            ? 'border-fg-strong bg-fg-strong text-ink'
+                            : 'border-line-strong bg-surface-deep text-fg-muted hover:border-fg-strong'
                       }`}
                       title="Changer le statut (À faire → En cours → Rendu)"
                     >
@@ -406,12 +406,12 @@ export const AcademicModule: React.FC = () => {
                     <div
                       className={`rounded-xl border px-3 py-2 text-right ${
                         ev.status === 'rendu'
-                          ? 'border-line bg-surface-deep text-fg-muted'
+                          ? 'border-line bg-fg/[0.04] text-fg-muted'
                           : cd.isPast
-                            ? 'border-danger/40 bg-surface-deep text-danger'
+                            ? 'border-line-strong bg-surface-deep text-fg-strong'
                             : cd.isUrgent
                               ? 'border-fg-strong bg-fg-strong text-ink'
-                              : 'border-line bg-[#18181B] text-fg-strong'
+                              : 'border-line bg-surface-deep text-fg-strong'
                       }`}
                     >
                       <p className="flex items-center justify-end gap-1 font-mono text-sm font-bold tabular-nums">
@@ -441,7 +441,7 @@ export const AcademicModule: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => deleteEvaluation(ev.id)}
-                        className="rounded-full p-2 text-fg-muted transition-colors hover:bg-danger/15 hover:text-danger"
+                        className="rounded-full p-2 text-fg-muted transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
                         title="Supprimer"
                       >
                         <Trash2 className="h-4 w-4" />

@@ -10,6 +10,9 @@ import { Dashboard } from './components/Dashboard';
 const AcademicModule = lazy(() =>
   import('./components/AcademicModule').then((m) => ({ default: m.AcademicModule }))
 );
+const AnnouncementsModule = lazy(() =>
+  import('./components/AnnouncementsModule').then((m) => ({ default: m.AnnouncementsModule }))
+);
 const NotebookModule = lazy(() =>
   import('./components/NotebookModule').then((m) => ({ default: m.NotebookModule }))
 );
@@ -41,6 +44,7 @@ const AppShell: React.FC = () => {
       {activeTab !== 'dashboard' && (
         <Suspense fallback={<TabFallback />}>
           {activeTab === 'academic' && <AcademicModule />}
+          {activeTab === 'announcements' && <AnnouncementsModule />}
           {activeTab === 'notebook' && <NotebookModule />}
           {activeTab === 'cge' && <CgeModule />}
           {activeTab === 'focus' && <FocusModule />}

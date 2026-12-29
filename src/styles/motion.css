@@ -225,8 +225,38 @@ button:hover .theme-icon-spin {
   animation: heroRise 0.8s var(--ease-out) 0.32s both;
 }
 
+/* Footer monochrome PCB circuit pulses (pure CSS stroke-dashoffset) */
+@keyframes circuitDash {
+  from {
+    stroke-dashoffset: 680;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.circuit-pulse-a,
+.circuit-pulse-b,
+.circuit-pulse-c {
+  stroke-dasharray: 56 624;
+  animation: circuitDash 6.5s linear infinite;
+}
+.circuit-pulse-b {
+  stroke-dasharray: 42 638;
+  animation-duration: 7.8s;
+  animation-delay: -2.1s;
+}
+.circuit-pulse-c {
+  stroke-dasharray: 64 616;
+  animation-duration: 9.2s;
+  animation-delay: -4.4s;
+}
+
 /* Honor prefers-reduced-motion globally */
 @media (prefers-reduced-motion: reduce) {
+  .footer-circuit-pulses {
+    display: none !important;
+  }
   .milk-loader {
     display: none !important;
   }

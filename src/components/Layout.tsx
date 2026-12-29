@@ -18,6 +18,7 @@ import { AuthModal } from './AuthModal';
 import { Modal } from './Modal';
 import { CommandPalette } from './CommandPalette';
 import { CircuitBackground } from './CircuitBackground';
+import { FooterCircuit } from './FooterCircuit';
 
 interface LayoutProps {
   activeTab: TabId;
@@ -28,6 +29,7 @@ interface LayoutProps {
 const NAV_ITEMS: { id: TabId; label: string }[] = [
   { id: 'dashboard', label: 'Accueil' },
   { id: 'academic', label: 'Académique' },
+  { id: 'announcements', label: 'Annonces' },
   { id: 'notebook', label: 'Mon lien' },
   { id: 'cge', label: 'CGE' },
   { id: 'focus', label: 'Focus' },
@@ -316,19 +318,29 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         <div className="shell grid gap-10 py-14 md:grid-cols-12">
           <div className="space-y-4 md:col-span-5">
             <div className="flex items-center gap-3">
-              <img
-                src="/assets/brand/og-square.png"
-                alt="Hub TechGenie"
-                className="h-10 w-10 rounded-xl border border-line object-cover"
-              />
-              <div>
-                <p className="font-display text-base font-extrabold text-fg-strong">
-                  Hub TechGenie
-                </p>
-                <p className="font-mono text-[11px] text-fg-subtle">
-                  Électronique · Robotique · Automatisme · Électricité
-                </p>
-              </div>
+              {theme === 'light' ? (
+                <img
+                  src="/assets/brand/logo-horizontal.png"
+                  alt="Hub TechGenie"
+                  className="h-9 w-auto object-contain"
+                />
+              ) : (
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/assets/brand/logo-mark.png"
+                    alt="Hub TechGenie"
+                    className="h-10 w-10 object-contain"
+                  />
+                  <div>
+                    <p className="font-display text-base font-extrabold text-fg-strong">
+                      Hub TechGenie
+                    </p>
+                    <p className="font-mono text-[11px] text-fg-subtle">
+                      Électronique · Robotique · Automatisme · Électricité
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5 pt-2">
@@ -393,7 +405,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                 <button
                   type="button"
                   onClick={() => setResetOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-danger"
+                  className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Réinitialiser
@@ -435,6 +447,9 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
             </ul>
           </div>
         </div>
+
+        {/* Animated Monochrome PCB Circuit Medallion (kodafrance.com signature) */}
+        <FooterCircuit />
 
         <div className="shell flex flex-col gap-2 border-t border-line py-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
           <p className="font-mono">Hub TechGenie · David HUB OS · CGE U-AUBEN</p>

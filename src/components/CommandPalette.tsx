@@ -6,6 +6,7 @@ import {
   Cpu,
   GraduationCap,
   LayoutDashboard,
+  Megaphone,
   Moon,
   Search,
   Sun,
@@ -63,6 +64,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
     const nav: PaletteItem[] = [
       { id: 'nav-dash', group: 'Navigation', title: 'Tableau de bord', subtitle: 'Vue synthétique du jour', icon: LayoutDashboard, action: go('dashboard') },
       { id: 'nav-acad', group: 'Navigation', title: 'Académique', subtitle: 'Emploi du temps & Évaluations', icon: CalendarClock, action: go('academic') },
+      { id: 'nav-ann', group: 'Navigation', title: 'Annonces', subtitle: 'Actualités en temps réel', icon: Megaphone, action: go('announcements') },
       { id: 'nav-nb', group: 'Navigation', title: 'Mon lien', subtitle: 'Espace lien personnel', icon: BookOpenCheck, action: go('notebook') },
       { id: 'nav-cge', group: 'Navigation', title: 'CGE – U-AUBEN', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
       { id: 'nav-focus', group: 'Navigation', title: 'Focus & Routine', subtitle: 'Minuteur Pomodoro, habitudes & journal', icon: Timer, action: go('focus') },
@@ -191,7 +193,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
                       onClick={item.action}
                       className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-fg/[0.06]"
                     >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-deep text-accent">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-deep text-fg-strong">
                         <Icon className="h-4 w-4" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -200,7 +202,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
                           {item.group} · {item.subtitle}
                         </p>
                       </div>
-                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-fg-subtle transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-fg-subtle transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-fg-strong" />
                     </button>
                   </li>
                 );

@@ -1,4 +1,4 @@
-export type TabId = 'dashboard' | 'academic' | 'notebook' | 'cge' | 'focus';
+export type TabId = 'dashboard' | 'academic' | 'announcements' | 'notebook' | 'cge' | 'focus';
 
 export type DayOfWeek = 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi';
 
@@ -103,6 +103,20 @@ export interface FocusSettings {
   breakMinutes: number;
   targetWakeUp: string; // HH:MM
   soundEnabled: boolean;
+}
+
+export type AnnouncementCategory = 'Info' | 'Mise à jour' | 'Cours' | 'Événement';
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  category: AnnouncementCategory;
+  linkUrl?: string;
+  pinned?: boolean;
+  authorName: string;
+  createdAt?: string | { toDate: () => Date };
+  updatedAt?: string | { toDate: () => Date };
 }
 
 export interface PersonalLinks {

@@ -17,9 +17,9 @@ import { Modal } from './Modal';
 import { formatFrenchDate, getDateKeyOffset, getFutureDateTimeInput } from '../utils/date';
 
 const KANBAN_COLUMNS: { id: CgeTaskStatus; label: string; accent: string }[] = [
-  { id: 'a_faire', label: 'À faire', accent: 'text-fg-muted border-line-strong' },
-  { id: 'en_cours', label: 'En cours', accent: 'text-accent border-accent/35' },
-  { id: 'terminee', label: 'Terminées', accent: 'text-success border-success/35' },
+  { id: 'a_faire', label: 'À faire', accent: 'text-fg-muted border-line bg-surface-deep' },
+  { id: 'en_cours', label: 'En cours', accent: 'text-ink border-fg-strong bg-fg-strong' },
+  { id: 'terminee', label: 'Terminées', accent: 'text-fg-strong border-fg/15 bg-fg/[0.06]' },
 ];
 
 export const CgeModule: React.FC = () => {
@@ -265,7 +265,7 @@ export const CgeModule: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openNewTask(col.id)}
-                    className="rounded-full p-1 text-fg-muted transition-colors hover:bg-fg/[0.08] hover:text-accent"
+                    className="rounded-full p-1 text-fg-muted transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
                     title="Ajouter une tâche ici"
                   >
                     <Plus className="h-4 w-4" />
@@ -305,7 +305,7 @@ export const CgeModule: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => deleteCgeTask(t.id)}
-                                className="rounded-full p-1 text-fg-muted hover:bg-danger/15 hover:text-danger"
+                                className="rounded-full p-1 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
                                 title="Supprimer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -327,7 +327,7 @@ export const CgeModule: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => moveCgeTask(t.id, KANBAN_COLUMNS[colIdx - 1].id)}
-                                  className="rounded-full border border-line bg-surface p-1 text-fg-muted hover:border-accent/45 hover:text-accent"
+                                  className="rounded-full border border-line bg-surface p-1 text-fg-muted hover:border-fg-strong hover:text-fg-strong"
                                   title={`Déplacer vers ${KANBAN_COLUMNS[colIdx - 1].label}`}
                                 >
                                   <ArrowLeft className="h-3 w-3" />
@@ -337,7 +337,7 @@ export const CgeModule: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => moveCgeTask(t.id, KANBAN_COLUMNS[colIdx + 1].id)}
-                                  className="rounded-full border border-line bg-surface p-1 text-fg-muted hover:border-success/45 hover:text-success"
+                                  className="rounded-full border border-line bg-surface p-1 text-fg-muted hover:border-fg-strong hover:text-fg-strong"
                                   title={`Déplacer vers ${KANBAN_COLUMNS[colIdx + 1].label}`}
                                 >
                                   <ArrowRight className="h-3 w-3" />
@@ -384,7 +384,7 @@ export const CgeModule: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => deleteCgeProject(p.id)}
-                        className="rounded-full p-1.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
+                        className="rounded-full p-1.5 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -434,7 +434,7 @@ export const CgeModule: React.FC = () => {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
-                      <span className="inline-flex items-center gap-1 font-mono text-accent">
+                      <span className="inline-flex items-center gap-1 font-mono text-fg-muted">
                         <CalendarDays className="h-3.5 w-3.5" />
                         {formatFrenchDate(m.date, true)}
                       </span>
@@ -457,7 +457,7 @@ export const CgeModule: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => deleteCgeMeeting(m.id)}
-                      className="rounded-full p-1.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
+                      className="rounded-full p-1.5 text-fg-muted hover:bg-fg/[0.08] hover:text-fg-strong"
                       title="Supprimer"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -474,8 +474,8 @@ export const CgeModule: React.FC = () => {
                       {m.agenda || 'Non précisé.'}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-success/25 bg-success/[0.06] p-3.5">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-success">
+                  <div className="hub-subcard p-3.5">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-strong">
                       Compte-rendu rapide
                     </p>
                     <p className="mt-1.5 whitespace-pre-line text-sm text-fg">

@@ -109,7 +109,7 @@ export const FocusModule: React.FC = () => {
             onClick={() => timer.switchPhase('focus')}
             className={`rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
               timer.phase === 'focus'
-                ? 'bg-accent/15 text-accent'
+                ? 'bg-fg-strong text-ink'
                 : 'text-fg-muted hover:text-fg-strong'
             }`}
           >
@@ -120,7 +120,7 @@ export const FocusModule: React.FC = () => {
             onClick={() => timer.switchPhase('break')}
             className={`rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
               timer.phase === 'break'
-                ? 'bg-success/15 text-success'
+                ? 'bg-fg-strong text-ink'
                 : 'text-fg-muted hover:text-fg-strong'
             }`}
           >
@@ -136,20 +136,24 @@ export const FocusModule: React.FC = () => {
               updateFocusSettings({ soundEnabled: next });
               if (next) playChime('break-done');
             }}
-            className="rounded-full border border-line bg-surface-deep p-2 text-fg-muted transition-colors hover:border-line-strong hover:text-accent"
+            className={`rounded-full border p-2 transition-colors ${
+              data.focusSettings.soundEnabled
+                ? 'border-fg-strong bg-fg-strong text-ink'
+                : 'border-line bg-surface-deep text-fg-muted hover:border-line-strong hover:text-fg-strong'
+            }`}
             title={data.focusSettings.soundEnabled ? 'Couper le son' : 'Activer le son discret'}
             aria-label="Basculer le son"
           >
             {data.focusSettings.soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-accent" />
+              <Volume2 className="h-4 w-4" />
             ) : (
-              <VolumeX className="h-4 w-4 text-fg-subtle" />
+              <VolumeX className="h-4 w-4" />
             )}
           </button>
           <button
             type="button"
             onClick={() => setZenMode((prev) => !prev)}
-            className="rounded-full border border-line bg-surface-deep p-2 text-fg-muted transition-colors hover:border-line-strong hover:text-accent"
+            className="rounded-full border border-line bg-surface-deep p-2 text-fg-muted transition-colors hover:border-line-strong hover:text-fg-strong"
             title={zenMode ? 'Quitter le mode plein écran' : 'Mode anti-distraction plein écran'}
             aria-label="Mode anti-distraction"
           >
@@ -159,7 +163,7 @@ export const FocusModule: React.FC = () => {
       </div>
 
       {timer.justFinished && (
-        <div className="mt-4 flex w-full max-w-md items-center justify-between gap-3 rounded-xl border border-success/35 bg-success/10 px-4 py-2.5 text-sm text-success">
+        <div className="mt-4 flex w-full max-w-md items-center justify-between gap-3 rounded-xl border border-line-strong bg-fg/[0.04] px-4 py-2.5 text-sm text-fg-strong">
           <span>
             {timer.justFinished === 'focus'
               ? 'Session Focus validée ! Place à une courte pause.'
@@ -191,7 +195,7 @@ export const FocusModule: React.FC = () => {
             cy="120"
             r={radius}
             fill="none"
-            stroke={timer.phase === 'focus' ? 'rgb(var(--accent))' : 'rgb(var(--success))'}
+            stroke="rgb(var(--fg-strong))"
             strokeWidth="8"
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -272,7 +276,7 @@ export const FocusModule: React.FC = () => {
             <p className="font-mono text-[10px] uppercase tracking-wider text-fg-subtle">
               Sessions jour
             </p>
-            <p className="mt-1 font-mono text-lg font-bold text-accent tabular-nums">
+            <p className="mt-1 font-mono text-lg font-bold text-fg-strong tabular-nums">
               {todaySessions.length}
             </p>
           </div>
@@ -280,7 +284,7 @@ export const FocusModule: React.FC = () => {
             <p className="font-mono text-[10px] uppercase tracking-wider text-fg-subtle">
               Temps total
             </p>
-            <p className="mt-1 font-mono text-lg font-bold text-success tabular-nums">
+            <p className="mt-1 font-mono text-lg font-bold text-fg-strong tabular-nums">
               {todayFocusMinutes}m
             </p>
           </div>
@@ -294,7 +298,7 @@ export const FocusModule: React.FC = () => {
       {/* Header */}
       <header className="border-b border-line pb-6">
         <h1 className="font-display flex items-center gap-2.5 text-2xl font-extrabold text-fg-strong">
-          <Timer className="h-6 w-6 shrink-0 text-accent" />
+          <Timer className="h-6 w-6 shrink-0 text-fg-strong" />
           <span className="truncate">Focus, Routine &amp; Confiance</span>
         </h1>
         <p className="mt-1 text-sm text-fg-muted">
@@ -352,7 +356,7 @@ export const FocusModule: React.FC = () => {
                   key={habit.id}
                   className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 transition-colors ${
                     checked
-                      ? 'border-success/35 bg-success/[0.08]'
+                      ? 'border-fg/15 bg-fg/[0.04]'
                       : 'border-line bg-surface-deep/60 hover:border-line-strong'
                   }`}
                 >
@@ -363,12 +367,12 @@ export const FocusModule: React.FC = () => {
                   >
                     <CheckCircle2
                       className={`h-5 w-5 shrink-0 transition-colors ${
-                        checked ? 'text-success' : 'text-fg-subtle'
+                        checked ? 'text-fg-strong' : 'text-fg-subtle'
                       }`}
                     />
                     <span
                       className={`truncate text-sm ${
-                        checked ? 'text-fg-muted line-through' : 'text-fg'
+                        checked ? 'text-fg-subtle line-through' : 'text-fg'
                       }`}
                     >
                       {habit.label}
@@ -377,7 +381,7 @@ export const FocusModule: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => deleteHabit(habit.id)}
-                    className="shrink-0 rounded-full p-1 text-fg-subtle hover:bg-danger/15 hover:text-danger"
+                    className="shrink-0 rounded-full p-1 text-fg-subtle hover:bg-fg/[0.08] hover:text-fg-strong"
                     title="Supprimer cette habitude"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -499,7 +503,7 @@ export const FocusModule: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => deleteJournalEntry(entry.id)}
-                      className="rounded-full p-1 text-fg-subtle hover:bg-danger/15 hover:text-danger"
+                      className="rounded-full p-1 text-fg-subtle hover:bg-fg/[0.08] hover:text-fg-strong"
                       title="Supprimer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -507,7 +511,7 @@ export const FocusModule: React.FC = () => {
                   </div>
                   <div className="mt-3 space-y-2 text-sm">
                     <p className="text-fg">
-                      <span className="font-semibold text-success">Victoire :</span>{' '}
+                      <span className="font-semibold text-fg-strong">Victoire :</span>{' '}
                       {entry.victory}
                     </p>
                     <p className="text-fg-muted">
@@ -515,7 +519,7 @@ export const FocusModule: React.FC = () => {
                       {entry.improvement}
                     </p>
                     <p className="text-fg-strong">
-                      <span className="font-semibold text-accent">Objectif n°1 :</span>{' '}
+                      <span className="font-semibold text-fg-strong">Objectif n°1 :</span>{' '}
                       {entry.tomorrowGoal}
                     </p>
                   </div>
