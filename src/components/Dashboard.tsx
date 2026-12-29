@@ -61,11 +61,71 @@ const QUICK_ACCESS_CARDS: {
   },
 ];
 
+const HERO_SCENE_DURATION_MS = 6500;
+
+const HERO_SCENES = [
+  {
+    id: 'collab',
+    label: 'Collaboration',
+    src: '/assets/hero/scene-collab.webp',
+    motion: 'hero-kenburns-a',
+  },
+  {
+    id: 'lab',
+    label: 'Laboratoire',
+    src: '/assets/hero/scene-lab.webp',
+    motion: 'hero-kenburns-b',
+  },
+  {
+    id: 'grid',
+    label: 'Réseaux électriques',
+    src: '/assets/hero/scene-grid.webp',
+    motion: 'hero-kenburns-a',
+  },
+  {
+    id: 'classroom',
+    label: 'Salle de cours',
+    src: '/assets/hero/scene-classroom.webp',
+    motion: 'hero-kenburns-b',
+  },
+] as const;
+
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [now, setNow] = useState(() => Date.now());
   const { announcements } = useAnnouncements();
   const [readingItem, setReadingItem] = useState<Announcement | null>(null);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [sceneIndex, setSceneIndex] = useState(0);
+  const [heroHovered, setHeroHovered] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [failedScenes, setFailedScenes] = useState<Record<string, boolean>>({});
+  const [preloadOthers, setPreloadOthers] = useState(false);
+
+  // Gently preload secondary scenes after initial paint
+  useEffect(() => {
+    const id = window.setTimeout(() => setPreloadOthers(true), 900);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  // Pause rotation when browser tab is hidden
+  useEffect(() => {
+    const onVisibility = () => setTabVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Auto-rotate hero scenes every 6.5s
+  useEffect(() => {
+    if (heroHovered || !tabVisible) return;
+    const id = window.setInterval(() => {
+      setSceneIndex((prev) => (prev + 1) % HERO_SCENES.length);
+    }, HERO_SCENE_DURATION_MS);
+    return () => window.clearInterval(id);
+  }, [heroHovered, tabVisible]);
+
+  const handleSceneError = (sceneId: string) => {
+    setFailedScenes((prev) => (prev[sceneId] ? prev : { ...prev, [sceneId]: true }));
+  };
 
   const handleHeroPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse') return;
@@ -138,27 +198,67 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           ))}
         </div>
 
-        {/* Official Hub TechGenie Animated HTML/SVG Hero Banner */}
+        {/* Official Hub TechGenie Animated HTML/SVG Hero Banner with 4 Cinematic Scenes */}
         <div
           onPointerMove={handleHeroPointerMove}
-          onPointerLeave={resetHeroParallax}
+          onPointerLeave={() => {
+            resetHeroParallax();
+            setHeroHovered(false);
+          }}
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'mouse') setHeroHovered(true);
+          }}
           className="hero-stagger-4 hero-banner-bg relative flex min-h-[210px] w-full items-center overflow-hidden rounded-2xl border border-line px-6 py-8 sm:min-h-[250px] sm:px-10 lg:max-h-[290px] lg:px-14"
         >
-          {/* Subtle top dual-brand accent hairline (blue + orange signature) */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[2.5px]">
-            <div className="h-full w-2/3 bg-[#0EA5E9]" />
-            <div className="h-full w-1/3 bg-[#F97316]" />
+          {/* z-0: Cinematic engineering scenes stack (Ken Burns + cross-fade) */}
+          <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
+            {HERO_SCENES.map((scene, idx) => {
+              if (failedScenes[scene.id]) return null;
+              const shouldRender = idx === 0 || preloadOthers || idx === sceneIndex;
+              if (!shouldRender) return null;
+              const isActive = idx === sceneIndex;
+              return (
+                <img
+                  key={scene.id}
+                  src={scene.src}
+                  alt=""
+                  aria-hidden="true"
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'low'}
+                  onError={() => handleSceneError(scene.id)}
+                  className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-[1400ms] ease-in-out ${
+                    isActive ? `opacity-100 ${scene.motion}` : 'opacity-0'
+                  }`}
+                />
+              );
+            })}
           </div>
 
-          {/* Fine blueprint grid overlay */}
-          <div className="hero-banner-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+          {/* z-10: Calibrated midnight-blue scrim (readable left, open right) */}
+          <div
+            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#02060d]/95 via-[#04101f]/78 to-[#051427]/32"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-[#02060d]/45 via-transparent to-[#02060d]/55"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 z-10 bg-[#02060d]/65 sm:bg-transparent"
+            aria-hidden="true"
+          />
 
-          {/* Subtle ambient vector circuit traces */}
+          {/* z-20: Technical overlay (lightened blueprint grid, PCB traces, subtle watermark) */}
+          <div
+            className="hero-banner-grid pointer-events-none absolute inset-0 z-20 opacity-20"
+            aria-hidden="true"
+          />
+
           <svg
             viewBox="0 0 1200 320"
             fill="none"
             preserveAspectRatio="xMidYMid slice"
-            className="pointer-events-none absolute inset-0 h-full w-full"
+            className="pointer-events-none absolute inset-0 z-20 h-full w-full"
             aria-hidden="true"
           >
             <g stroke="#0EA5E9" strokeOpacity="0.22" strokeWidth="1.2">
@@ -175,9 +275,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </g>
           </svg>
 
-          {/* Subtle breathing watermark on the right (desktop micro-parallax) */}
+          {/* Subtle watermark on the right (strongly reduced so scenes shine through) */}
           <div
-            className="pointer-events-none absolute -right-10 top-1/2 hidden -translate-y-1/2 md:block"
+            className="pointer-events-none absolute -right-10 top-1/2 z-20 hidden -translate-y-1/2 opacity-[0.12] sm:opacity-[0.16] md:block"
             style={{
               transform: `translate3d(${parallax.x}px, calc(-50% + ${parallax.y}px), 0)`,
               transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
@@ -187,12 +287,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <img
               src="/assets/brand/logo-mark.png"
               alt=""
-              className="hero-watermark-breathe h-60 w-60 object-contain lg:h-72 lg:w-72"
+              className="h-60 w-60 object-contain lg:h-72 lg:w-72"
             />
           </div>
 
-          {/* Foreground brand lockup */}
-          <div className="relative z-10 flex w-full flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left">
+          {/* Subtle top dual-brand accent hairline (blue + orange signature) */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[2.5px]">
+            <div className="h-full w-2/3 bg-[#0EA5E9]" />
+            <div className="h-full w-1/3 bg-[#F97316]" />
+          </div>
+
+          {/* z-30: Foreground brand lockup (unchanged) */}
+          <div className="relative z-30 flex w-full flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left">
             <BrandLogoAnimated
               variant="color"
               className="h-24 w-24 shrink-0 sm:h-28 sm:w-28 lg:h-32 lg:w-32"
@@ -226,6 +332,41 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               <p className="hero-sub-2 mt-1.5 text-xs text-white/60 sm:text-sm">
                 Ingénierie, Prototypage &amp; Systèmes Intelligents
               </p>
+            </div>
+          </div>
+
+          {/* z-30: Discreet bottom-right scene indicator + 4 clickable progress segments */}
+          <div className="absolute bottom-3 right-4 z-30 flex items-center gap-2.5 sm:bottom-4 sm:right-6">
+            <span className="hidden font-mono text-[11px] text-white/75 sm:inline">
+              {HERO_SCENES[sceneIndex].label}
+            </span>
+            <div className="flex items-center gap-1.5" role="tablist" aria-label="Scènes de la bannière">
+              {HERO_SCENES.map((scene, idx) => {
+                const isActive = idx === sceneIndex;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Afficher la scène ${scene.label}`}
+                    onClick={() => setSceneIndex(idx)}
+                    className={`relative h-[3px] overflow-hidden rounded-full bg-white/25 transition-all duration-300 ${
+                      isActive ? 'w-8' : 'w-4 hover:bg-white/45'
+                    }`}
+                  >
+                    {isActive && (
+                      <span
+                        key={`${scene.id}-${sceneIndex}`}
+                        className="hero-segment-fill absolute inset-0 rounded-full bg-[#38bdf8]"
+                        style={{
+                          animationPlayState: heroHovered || !tabVisible ? 'paused' : 'running',
+                        }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

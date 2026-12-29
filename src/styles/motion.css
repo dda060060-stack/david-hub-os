@@ -495,6 +495,54 @@ button:hover .theme-icon-spin {
   animation: tasksBubbleRipple 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+/* ==========================================================================
+   Lot 8 — Hero Cinematic Background Carousel (Ken Burns + Segment Fill)
+   GPU-composited only (transform, opacity); neutralized under reduced-motion.
+   ========================================================================== */
+
+@keyframes hero-kenburns-a {
+  from {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  to {
+    transform: scale(1.09) translate3d(-1.5%, -0.5%, 0);
+  }
+}
+
+@keyframes hero-kenburns-b {
+  from {
+    transform: scale(1.09) translate3d(-1.5%, 0.5%, 0);
+  }
+  to {
+    transform: scale(1.02) translate3d(1%, -0.5%, 0);
+  }
+}
+
+@keyframes hero-segment-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-kenburns-a {
+  animation: hero-kenburns-a 7.5s ease-out both;
+  will-change: transform;
+}
+
+.hero-kenburns-b {
+  animation: hero-kenburns-b 7.5s ease-out both;
+  will-change: transform;
+}
+
+.hero-segment-fill {
+  transform-origin: left center;
+  animation: hero-segment-fill 6.5s linear both;
+  will-change: transform;
+}
+
 /* Calm ripple wave for floating TasksBubble (stops on hover, respects reduced-motion) */
 @keyframes tasksBubbleRipple {
   0% {
@@ -717,7 +765,10 @@ button:hover .theme-icon-spin {
   .hero-title-shimmer,
   .footer-wordmark-shimmer,
   .hero-watermark-breathe,
-  .hero-dot-pulse {
+  .hero-dot-pulse,
+  .hero-kenburns-a,
+  .hero-kenburns-b,
+  .hero-segment-fill {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
