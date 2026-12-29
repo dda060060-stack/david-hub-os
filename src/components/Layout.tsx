@@ -162,7 +162,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
               className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-fg/[0.03] px-2.5 text-xs text-fg-muted transition-colors duration-200 hover:border-line-strong hover:text-fg-strong md:inline-flex"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden 2xl:inline">Rechercher</span>
               <kbd className="whitespace-nowrap rounded-full border border-line px-1.5 py-0.5 font-mono text-[10px] leading-none text-fg-subtle">
                 Ctrl K
               </kbd>
