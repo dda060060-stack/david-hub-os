@@ -4,14 +4,18 @@ import {
   Calendar,
   CalendarCheck2,
   Check,
+  ChevronDown,
   Copy,
   Link2,
+  Loader2,
   Lock,
   MessageSquare,
   Plus,
   ScanLine,
   Trash2,
+  Upload,
   Users,
+  X,
 } from 'lucide-react';
 import {
   Meeting,
@@ -61,6 +65,59 @@ const MODE_LABELS: Record<ParticipantMode, string> = {
   academic: 'Académique',
   ai: 'IA',
 };
+
+interface DetectedBusySlot {
+  dayIndex: number;
+  startHour: number;
+  endHour: number;
+  label: string;
+}
+
+const AI_MAX_WIDTH = 1400;
+const AI_QUALITY = 0.82;
+
+async function compressScheduleImage(
+  file: File
+): Promise<{ dataUrl: string; base64: string; mimeType: string }> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+        const scale = img.width > AI_MAX_WIDTH ? AI_MAX_WIDTH / img.width : 1;
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Impossible de préparer la compression image.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+
+        let mimeType = 'image/webp';
+        let dataUrl = canvas.toDataURL(mimeType, AI_QUALITY);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          mimeType = 'image/jpeg';
+          dataUrl = canvas.toDataURL(mimeType, AI_QUALITY);
+        }
+        const commaIdx = dataUrl.indexOf(',');
+        const base64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+        resolve({ dataUrl, base64, mimeType });
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error('Erreur lors de la compression image.'));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Impossible de lire ce fichier image. Utilisez PNG, JPEG ou WebP."));
+    };
+    img.src = objectUrl;
+  });
+}
 
 function getHeatmapCellStyle(count: number, total: number): React.CSSProperties {
   if (total <= 0 || count <= 0) {
@@ -129,6 +186,16 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   // Copy feedback & delete confirmation
   const [copyFeedback, setCopyFeedback] = useState<'link' | 'whatsapp' | null>(null);
   const [confirmDeleteRoom, setConfirmDeleteRoom] = useState(false);
+
+  // AI schedule scanner state (Choix B)
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiDragging, setAiDragging] = useState(false);
+  const [aiScanning, setAiScanning] = useState(false);
+  const [aiPreviewUrl, setAiPreviewUrl] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiNotes, setAiNotes] = useState<string | null>(null);
+  const [aiDetectedSlots, setAiDetectedSlots] = useState<DetectedBusySlot[] | null>(null);
+  const aiFileInputRef = useRef<HTMLInputElement>(null);
 
   // Keep synced with URL deep-link changes
   useEffect(() => {
@@ -450,6 +517,132 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     setSaveMessage(
       `${data.courses.length} cours convertis en indisponibilités. Ajustez si besoin puis enregistrez.`
     );
+  };
+
+  const resetAiScanner = () => {
+    setAiPreviewUrl(null);
+    setAiError(null);
+    setAiNotes(null);
+    setAiDetectedSlots(null);
+    if (aiFileInputRef.current) aiFileInputRef.current.value = '';
+  };
+
+  const processScheduleFile = useCallback(async (file: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setAiError('Format non supporté. Choisissez une capture PNG, JPEG ou WebP.');
+      return;
+    }
+    setAiPanelOpen(true);
+    setAiError(null);
+    setAiNotes(null);
+    setAiDetectedSlots(null);
+    setAiScanning(true);
+    setSaveError(null);
+
+    try {
+      const { dataUrl, base64, mimeType } = await compressScheduleImage(file);
+      setAiPreviewUrl(dataUrl);
+
+      if (base64.length > 2_800_000) {
+        setAiError('Image trop volumineuse après compression (max 2 Mo). Recadrez la capture.');
+        return;
+      }
+
+      const res = await fetch('/api/parse-schedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: base64, mimeType }),
+      });
+
+      const payload = (await res.json().catch(() => ({}))) as {
+        busySlots?: DetectedBusySlot[];
+        notes?: string;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setAiError(
+          payload.error ||
+            "Impossible d'analyser cette image pour le moment. Vous pouvez cocher manuellement."
+        );
+        return;
+      }
+
+      const busySlots = Array.isArray(payload.busySlots) ? payload.busySlots : [];
+      if (payload.notes) setAiNotes(payload.notes);
+
+      if (busySlots.length === 0) {
+        setAiDetectedSlots([]);
+        setAiError(
+          payload.notes ||
+            "Aucun créneau de cours lisible n'a été détecté. Vos sélections actuelles sont conservées."
+        );
+        return;
+      }
+
+      const busySet = new Set<string>();
+      for (const s of busySlots) {
+        for (let h = s.startHour; h < s.endHour; h++) {
+          if (h >= SYNC_START_HOUR && h < SYNC_END_HOUR) {
+            busySet.add(getSlotKey(s.dayIndex, h));
+          }
+        }
+      }
+
+      const freeSet = new Set<string>();
+      for (let d = 0; d < 7; d++) {
+        for (const h of SYNC_HOURS) {
+          const key = getSlotKey(d, h);
+          if (!busySet.has(key)) freeSet.add(key);
+        }
+      }
+
+      setSelectedSlots(freeSet);
+      setParticipantMode('ai');
+      setAiDetectedSlots(busySlots);
+      setSaveMessage(
+        `${busySlots.length} créneau${busySlots.length > 1 ? 'x' : ''} de cours détecté${busySlots.length > 1 ? 's' : ''}. Vérifiez la grille avant d'enregistrer.`
+      );
+    } catch (err) {
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : "Erreur réseau lors de l'analyse. Vos sélections manuelles sont conservées."
+      );
+    } finally {
+      setAiScanning(false);
+    }
+  }, []);
+
+  const handlePasteSchedule = useCallback(
+    (e: React.ClipboardEvent) => {
+      if (!aiPanelOpen || aiScanning) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void processScheduleFile(file);
+            break;
+          }
+        }
+      }
+    },
+    [aiPanelOpen, aiScanning, processScheduleFile]
+  );
+
+  const restrictToDaytime = () => {
+    setSelectedSlots((prev) => {
+      const next = new Set<string>();
+      for (const key of prev) {
+        const parts = key.split('-');
+        const h = Number(parts[1]);
+        if (h >= 8 && h < 20) next.add(key);
+      }
+      return next;
+    });
   };
 
   const handleSaveParticipation = async (e: React.FormEvent) => {
@@ -852,12 +1045,15 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
 
               <button
                 type="button"
-                disabled
-                title="Disponible à l'Étape 3"
-                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-line bg-surface-deep px-3 py-1.5 text-xs text-fg-subtle opacity-60"
+                onClick={() => setAiPanelOpen((v) => !v)}
+                className={
+                  aiPanelOpen || participantMode === 'ai'
+                    ? 'hub-chip-solid cursor-pointer px-3 py-1.5 text-xs'
+                    : 'hub-btn-secondary px-3 py-1.5 text-xs'
+                }
               >
                 <ScanLine className="h-3.5 w-3.5" />
-                Scanner un emploi du temps (IA — bientôt)
+                Scanner un emploi du temps (IA)
               </button>
 
               <div className="ml-auto flex flex-wrap gap-1.5">
@@ -884,6 +1080,174 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
                 </button>
               </div>
             </div>
+
+            {/* AI Schedule Scanner Panel (Choix B) */}
+            {aiPanelOpen && (
+              <div
+                onPaste={handlePasteSchedule}
+                tabIndex={0}
+                className="space-y-3 rounded-xl border border-line bg-surface-deep/80 p-4 outline-none focus-visible:border-line-strong"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-fg-strong">
+                      Scanner un emploi du temps (IA)
+                    </p>
+                    <p className="mt-0.5 text-xs text-fg-muted">
+                      Importez une capture d’écran, prenez une photo ou collez une image (Ctrl+V).
+                      Vos heures libres sont pré-remplies automatiquement.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAiPanelOpen(false)}
+                    className="rounded-full p-1 text-fg-subtle transition-colors hover:bg-fg/[0.08] hover:text-fg-strong"
+                    aria-label="Fermer le scanner IA"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <input
+                  ref={aiFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void processScheduleFile(file);
+                  }}
+                />
+
+                {!aiPreviewUrl ? (
+                  <button
+                    type="button"
+                    disabled={aiScanning}
+                    onClick={() => aiFileInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setAiDragging(true);
+                    }}
+                    onDragLeave={() => setAiDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setAiDragging(false);
+                      const file = e.dataTransfer.files?.[0];
+                      if (file) void processScheduleFile(file);
+                    }}
+                    className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-7 text-center transition-colors ${
+                      aiDragging
+                        ? 'border-fg-strong bg-fg/[0.06]'
+                        : 'border-line bg-surface/60 hover:border-line-strong hover:bg-fg/[0.03]'
+                    }`}
+                  >
+                    <Upload className="h-5 w-5 text-fg-subtle" />
+                    <span className="text-xs font-medium text-fg-strong">
+                      Choisir ou glisser une image (PNG, JPEG, WebP)
+                    </span>
+                    <span className="font-mono text-[10px] text-fg-subtle">
+                      Compression auto max 1400px · Compatible galerie & appareil photo
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface/60 p-3 sm:flex-row sm:items-center">
+                    <div className="aspect-video w-full overflow-hidden rounded-lg border border-line bg-surface-deep sm:w-44 sm:shrink-0">
+                      <img
+                        src={aiPreviewUrl}
+                        alt="Aperçu de l'emploi du temps"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      {aiScanning ? (
+                        <div className="flex items-center gap-2 text-xs text-fg-strong">
+                          <Loader2 className="h-4 w-4 animate-spin text-fg-muted" />
+                          <span>Analyse de l’emploi du temps…</span>
+                        </div>
+                      ) : aiDetectedSlots && aiDetectedSlots.length > 0 ? (
+                        <p className="text-xs font-medium text-fg-strong">
+                          {aiDetectedSlots.length} créneau{aiDetectedSlots.length > 1 ? 'x' : ''}{' '}
+                          de cours détecté{aiDetectedSlots.length > 1 ? 's' : ''} — vérifiez les
+                          cases sur la grille avant d’enregistrer.
+                        </p>
+                      ) : (
+                        <p className="text-xs text-fg-muted">
+                          Capture prête. Vous pouvez relancer avec une autre image.
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={aiScanning}
+                          onClick={() => aiFileInputRef.current?.click()}
+                          className="hub-btn-secondary px-3 py-1.5 text-xs"
+                        >
+                          Changer l’image
+                        </button>
+                        <button
+                          type="button"
+                          disabled={aiScanning}
+                          onClick={resetAiScanner}
+                          className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
+                        >
+                          Annuler
+                        </button>
+                        {aiDetectedSlots && aiDetectedSlots.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={restrictToDaytime}
+                            className="hub-chip cursor-pointer transition-colors hover:border-line-strong hover:text-fg-strong"
+                          >
+                            Limiter à 08h–20h
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <p className="font-mono text-[10px] text-fg-subtle">
+                  Pensez à recadrer ou masquer votre nom / matricule avant l’envoi.
+                </p>
+
+                {aiError && (
+                  <p className="rounded-lg border border-line-strong bg-fg/[0.05] px-3 py-2 text-xs text-fg-strong">
+                    {aiError}
+                  </p>
+                )}
+
+                {aiNotes && !aiError && (
+                  <p className="text-xs text-fg-muted">{aiNotes}</p>
+                )}
+
+                {aiDetectedSlots && aiDetectedSlots.length > 0 && (
+                  <details className="group rounded-lg border border-line bg-surface/50">
+                    <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-medium text-fg-strong">
+                      <span>
+                        Voir les {aiDetectedSlots.length} cours détectés
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-fg-subtle transition-transform group-open:rotate-180" />
+                    </summary>
+                    <ul className="max-h-48 space-y-1 overflow-y-auto border-t border-line px-3 py-2 text-xs">
+                      {aiDetectedSlots.map((slot, idx) => (
+                        <li
+                          key={`${slot.dayIndex}-${slot.startHour}-${idx}`}
+                          className="flex items-center justify-between gap-2 text-fg-muted"
+                        >
+                          <span className="truncate">{slot.label}</span>
+                          <span className="shrink-0 font-mono text-[10px] text-fg-subtle tabular-nums">
+                            {SYNC_DAYS_SHORT[slot.dayIndex]}{' '}
+                            {String(slot.startHour).padStart(2, '0')}h–
+                            {String(slot.endHour).padStart(2, '0')}h
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
 
             {/* Interactive Grid (Mon-Sun x 07h-22h) */}
             <div className="overflow-x-auto rounded-xl border border-line bg-surface-deep/60 p-3 select-none">
