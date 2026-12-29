@@ -30,12 +30,12 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: { id: TabId; label: string }[] = [
+const NAV_ITEMS: { id: TabId; label: string; shortLabel?: string }[] = [
   { id: 'dashboard', label: 'Accueil' },
   { id: 'resources', label: 'Ressources' },
   { id: 'announcements', label: 'Annonces' },
-  { id: 'sync', label: 'Date de rencontre' },
-  { id: 'cge', label: 'CGE' },
+  { id: 'sync', label: 'Planification' },
+  { id: 'cge', label: 'Projet Génie Électrique', shortLabel: 'Projets' },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children }) => {
@@ -175,13 +175,22 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
+                  title={item.label}
+                  aria-label={item.label}
                   className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] transition-colors duration-200 xl:px-3 ${
                     active
                       ? 'bg-fg/10 font-medium text-fg-strong'
                       : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg-strong'
                   }`}
                 >
-                  {item.label}
+                  {item.shortLabel ? (
+                    <>
+                      <span className="xl:hidden">{item.shortLabel}</span>
+                      <span className="hidden xl:inline">{item.label}</span>
+                    </>
+                  ) : (
+                    item.label
+                  )}
                 </button>
               );
             })}
@@ -459,7 +468,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         <FooterCircuit />
 
         <div className="shell flex flex-col gap-2 border-t border-line py-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-mono">Hub TechGenie · CGE U-AUBEN</p>
+          <p className="font-mono">Hub TechGenie · Projet Génie Électrique</p>
           <div className="flex flex-wrap items-center gap-4">
             <a
               href="/confidentialite"

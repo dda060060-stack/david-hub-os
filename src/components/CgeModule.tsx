@@ -66,7 +66,7 @@ export const CgeModule: React.FC = () => {
   const [meetingForm, setMeetingForm] = useState<Omit<CgeMeeting, 'id'>>({
     title: '',
     date: getFutureDateTimeInput(3, 17, 30),
-    location: 'Local CGE',
+    location: 'Salle projet',
     agenda: '',
     summary: '',
   });
@@ -145,7 +145,7 @@ export const CgeModule: React.FC = () => {
     setMeetingForm({
       title: '',
       date: getFutureDateTimeInput(3, 17, 30),
-      location: 'Local CGE',
+      location: 'Salle projet',
       agenda: '',
       summary: '',
     });
@@ -192,7 +192,7 @@ export const CgeModule: React.FC = () => {
         <div className="min-w-0">
           <h1 className="font-display flex items-center gap-2.5 text-2xl font-extrabold text-fg-strong">
             <Cpu className="h-6 w-6 shrink-0 text-fg-strong" />
-            <span className="truncate">CGE – U-AUBEN</span>
+            <span className="truncate">Projet Génie Électrique</span>
           </h1>
           <p className="mt-1 text-sm text-fg-muted">
             Pilotage séparé des projets techniques, tâches Kanban, réunions et comptes-rendus.
@@ -315,7 +315,7 @@ export const CgeModule: React.FC = () => {
 
                           <h4 className="mt-2 text-sm font-medium text-fg-strong">{t.title}</h4>
                           <p className="mt-1 font-mono text-[11px] text-fg-subtle">
-                            {project ? project.title : 'CGE Général'}
+                            {project ? project.title : 'Projet Général'}
                           </p>
 
                           <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[11px] text-fg-muted">

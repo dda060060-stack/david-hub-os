@@ -1,17 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
+  CalendarDays,
   Cpu,
   FolderOpen,
   Megaphone,
-  Users,
 } from 'lucide-react';
 import { TabId } from '../types';
-import { useHub } from '../context/HubContext';
-import { formatFrenchDate, formatLongDate } from '../utils/date';
+import { formatLongDate } from '../utils/date';
 import { SpotlightCard } from './SpotlightCard';
 import { RevealOnScroll } from './RevealOnScroll';
 import { OFFICIAL_SOCIALS } from '../config/socials';
+import { TasksBubble } from './TasksBubble';
 
 interface DashboardProps {
   onNavigate: (tab: TabId) => void;
@@ -40,22 +40,21 @@ const QUICK_ACCESS_CARDS: {
   },
   {
     id: 'sync',
-    title: 'Date de rencontre',
+    title: 'Planification de rencontres & événements',
     subtitle: 'Planification',
-    description: 'Trouvez rapidement un créneau commun entre filières, clubs et universités.',
-    Icon: Users,
+    description: 'Trouvez rapidement une date commune pour vos réunions, rencontres ou événements.',
+    Icon: CalendarDays,
   },
   {
     id: 'cge',
-    title: 'CGE – U-AUBEN',
-    subtitle: 'Club',
-    description: 'Projets en cours, tâches Kanban, réunions et comptes-rendus du club.',
+    title: 'Projet Génie Électrique',
+    subtitle: 'Projets',
+    description: 'Projets en cours, tâches Kanban, réunions et comptes-rendus collaboratifs.',
     Icon: Cpu,
   },
 ];
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
-  const { data } = useHub();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -65,18 +64,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   const currentDate = new Date(now);
 
-  const priorityCgeTasks = useMemo(() => {
-    const rank = { haute: 0, moyenne: 1, basse: 2 };
-    return data.cgeTasks
-      .filter((t) => t.status !== 'terminee')
-      .sort((a, b) => rank[a.priority] - rank[b.priority])
-      .slice(0, 5);
-  }, [data.cgeTasks]);
-
-  const activeProjectsCount = data.cgeProjects.filter((p) => p.status === 'actif').length;
-
   return (
-    <div className="space-y-10 animate-appear">
+    <div className="space-y-10 pb-12 animate-appear">
       {/* Hero Section */}
       <section className="space-y-6 border-b border-line pb-10">
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
@@ -89,7 +78,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </h1>
             <p className="hero-stagger-3 mt-4 max-w-[56ch] text-base leading-relaxed text-fg-muted sm:text-lg">
               Portail Hub TechGenie — ressources techniques, annonces, planification de rencontres
-              et espace CGE U-AUBEN.
+              &amp; événements et Projet Génie Électrique.
             </p>
           </div>
           <div className="hero-stagger-3 flex shrink-0 flex-wrap items-center gap-2">
@@ -98,8 +87,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               onClick={() => onNavigate('sync')}
               className="hub-btn-blue"
             >
-              <Users className="h-4 w-4" />
-              Date de rencontre
+              <CalendarDays className="h-4 w-4" />
+              Planification
             </button>
             <button
               type="button"
@@ -163,7 +152,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <h2 className="mt-4 text-lg font-bold tracking-tight text-fg-strong">{title}</h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{description}</p>
               </div>
-              <span className="mt-5 inline-flex items-center gap-1 font-mono text-[11px] text-brand-blue">
+              <span className="mt-5 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-brand-blue">
                 Ouvrir
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </span>
@@ -172,72 +161,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </section>
       </RevealOnScroll>
 
-      {/* CGE Priority Tasks Summary */}
-      <RevealOnScroll delayMs={60}>
-        <section>
-          <SpotlightCard as="div" className="p-6">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-line pb-4">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight text-fg-strong">
-                  Tâches prioritaires CGE – U-AUBEN
-                </h2>
-                <p className="mt-0.5 font-mono text-[11px] text-fg-subtle">
-                  {activeProjectsCount} projet{activeProjectsCount > 1 ? 's' : ''} actif
-                  {activeProjectsCount > 1 ? 's' : ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('cge')}
-                className="link-arrow inline-flex items-center gap-1 border-b border-line-strong pb-0.5 text-xs font-medium text-fg transition-colors hover:border-fg-strong"
-              >
-                Ouvrir le Kanban
-                <ArrowUpRight className="link-arrow-icon h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {priorityCgeTasks.length === 0 ? (
-              <p className="py-8 text-center text-sm text-fg-muted">
-                Toutes les tâches CGE sont terminées.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {priorityCgeTasks.map((task) => {
-                  const project = data.cgeProjects.find((p) => p.id === task.projectId);
-                  return (
-                    <div
-                      key={task.id}
-                      className="hub-subcard flex flex-col gap-2.5 p-4 transition-colors hover:border-line-strong sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={
-                              task.priority === 'haute' ? 'hub-chip-orange' : 'hub-chip'
-                            }
-                          >
-                            {task.priority}
-                          </span>
-                          <span className="truncate text-sm font-medium text-fg-strong">
-                            {task.title}
-                          </span>
-                        </div>
-                        <p className="mt-1 truncate text-xs text-fg-muted">
-                          {project ? project.title : 'CGE Général'} · {task.assignee} ·{' '}
-                          {formatFrenchDate(task.deadline)}
-                        </p>
-                      </div>
-                      <span className="hub-chip shrink-0 self-start sm:self-center">
-                        {task.status === 'en_cours' ? 'En cours' : 'À faire'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </SpotlightCard>
-        </section>
-      </RevealOnScroll>
+      {/* Animated Floating Tasks Bubble (replaces the tall inline task block) */}
+      <TasksBubble onNavigate={onNavigate} />
     </div>
   );
 };

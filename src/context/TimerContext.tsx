@@ -90,7 +90,7 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (isRunning) {
       document.title = `${mins}:${secs} • ${phase === 'focus' ? 'Focus' : 'Pause'} — David HUB OS`;
     } else {
-      document.title = 'David HUB OS — Académique, NotebookLM, CGE & Focus';
+      document.title = 'Hub TechGenie';
     }
   }, [isRunning, secondsLeft, phase]);
 

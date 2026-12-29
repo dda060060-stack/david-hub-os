@@ -110,13 +110,13 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
     <div className="mx-auto max-w-[1040px] space-y-10">
       <div className="flex flex-col gap-4 border-b border-line pb-8 md:flex-row md:items-end md:justify-between">
         <div className="space-y-2">
-          <span className="hub-chip font-mono">Date de rencontre</span>
+          <span className="hub-chip font-mono">Planification</span>
           <h1 className="font-display text-4xl font-extrabold tracking-tight text-fg-strong sm:text-5xl">
-            Trouver une date commune.
+            Planification de rencontres &amp; événements
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-fg-muted">
-            Organisez vos rencontres inter-filières, inter-universités ou club en 3 étapes simples,
-            sans compte requis pour les invités.
+            Trouvez rapidement une date commune pour vos réunions, rencontres de groupe ou
+            événements.
           </p>
         </div>
 
@@ -171,7 +171,7 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
               {joinLoading ? 'Recherche…' : 'Rejoindre'}
             </button>
           </form>
-          {joinError && <p className="text-xs text-brand-orange">{joinError}</p>}
+          {joinError && <p className="text-xs font-medium text-danger">{joinError}</p>}
         </div>
       </section>
 
@@ -230,7 +230,7 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
                   </p>
                 </div>
                 {room.validatedSlot ? (
-                  <span className="hub-chip-orange inline-flex items-center gap-1">
+                  <span className="hub-chip-solid inline-flex items-center gap-1">
                     <CalendarCheck2 className="h-3 w-3" />
                     Validé :{' '}
                     {formatDayHeader(room.validatedSlot.dayIndex, room.type, room.weekStart, true)}{' '}
@@ -252,7 +252,7 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Créer une salle — Date de rencontre"
+        title="Créer une salle — Planification"
         subtitle="Un lien unique partageable sur WhatsApp sera généré automatiquement."
         maxWidthClass="max-w-lg"
       >
@@ -334,7 +334,7 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
           </div>
 
           {createError && (
-            <p className="rounded-xl border border-brand-orange/60 bg-surface-deep px-3 py-2 text-xs text-brand-orange">
+            <p className="rounded-xl border border-line-strong bg-surface-deep px-3 py-2 text-xs text-danger">
               {createError}
             </p>
           )}

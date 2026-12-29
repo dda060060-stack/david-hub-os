@@ -228,7 +228,7 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
           )}
 
           {aiError && (
-            <p className="rounded-xl border border-brand-orange/60 bg-surface-deep px-4 py-2.5 text-center text-xs text-brand-orange">
+            <p className="rounded-xl border border-line-strong bg-surface-deep px-4 py-2.5 text-center text-xs text-danger">
               {aiError}
             </p>
           )}

@@ -64,8 +64,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       { id: 'nav-dash', group: 'Navigation', title: 'Accueil', subtitle: 'Vue d’ensemble Hub TechGenie', icon: LayoutDashboard, action: go('dashboard') },
       { id: 'nav-res', group: 'Navigation', title: 'Ressources', subtitle: 'PDF, projets, vidéos & schémas', icon: FolderOpen, action: go('resources') },
       { id: 'nav-ann', group: 'Navigation', title: 'Annonces', subtitle: 'Actualités en temps réel', icon: Megaphone, action: go('announcements') },
-      { id: 'nav-sync', group: 'Navigation', title: 'Date de rencontre', subtitle: 'Dates communes inter-filières', icon: Users, action: go('sync') },
-      { id: 'nav-cge', group: 'Navigation', title: 'CGE – U-AUBEN', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
+      { id: 'nav-sync', group: 'Navigation', title: 'Planification de rencontres & événements', subtitle: 'Trouver une date commune', icon: Users, action: go('sync') },
+      { id: 'nav-cge', group: 'Navigation', title: 'Projet Génie Électrique', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
       {
         id: 'act-theme',
         group: 'Actions',
@@ -81,7 +81,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
 
     const tasks: PaletteItem[] = data.cgeTasks.map((t) => ({
       id: `tsk-${t.id}`,
-      group: 'CGE U-AUBEN',
+      group: 'Projet Génie Électrique',
       title: t.title,
       subtitle: `${t.assignee} · ${t.priority}`,
       icon: Cpu,

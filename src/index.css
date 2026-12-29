@@ -102,13 +102,7 @@
     background-color: rgb(var(--brand-blue-hover));
   }
 
-  /* Orange highlight badge: neutral surface + orange text & thin border (zero orange fill) */
-  .hub-chip-orange {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-brand-orange/60 bg-[#18181B] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-brand-orange;
-  }
-  [data-theme='light'] .hub-chip-orange {
-    @apply bg-white text-brand-orange;
-  }
+  /* Solid brand blue badge (important / priority / active — zero border) */
   .hub-chip-blue {
     @apply inline-flex items-center gap-1.5 rounded-full bg-brand-blue px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white;
   }
@@ -121,17 +115,14 @@
     @apply pill-koda inline-flex items-center justify-center gap-2 rounded-full border border-line-strong bg-surface-deep px-4 py-2.5 text-sm font-medium text-danger hover:border-danger/50 hover:bg-danger/10;
   }
 
-  /* Sober monochrome secondary pill badge (#18181B + thin gray border) */
+  /* Soft matte neutral pill badge (secondary / neutral — gentle hover like nav tabs) */
   .hub-chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-[#18181B] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-fg-muted;
-  }
-  [data-theme='light'] .hub-chip {
-    @apply bg-surface-deep text-fg-muted;
+    @apply inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-fg-muted transition-colors duration-200 hover:bg-black/[0.09] dark:bg-white/[0.06] dark:hover:bg-white/[0.11];
   }
 
-  /* High-contrast inverted Koda badge (like "Bientôt") */
+  /* High-contrast inverted badge (validated slot / featured mark) */
   .hub-chip-solid {
-    @apply inline-flex items-center gap-1.5 rounded-full bg-fg-strong px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-ink;
+    @apply inline-flex items-center gap-1.5 rounded-full bg-[#141416] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white dark:bg-white dark:text-black;
   }
 
   .hub-label {

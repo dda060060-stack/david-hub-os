@@ -45,7 +45,7 @@ export const SyncPlanningView: React.FC<SyncPlanningViewProps> = ({
               {blocks.map((block) => {
                 const barClass =
                   block.kind === 'validated'
-                    ? 'border-[1.5px] border-brand-orange bg-white text-brand-orange font-semibold dark:bg-[#18181B]'
+                    ? 'bg-[#141416] text-white font-semibold dark:bg-white dark:text-black'
                     : block.kind === 'best'
                       ? 'bg-brand-blue text-white font-semibold'
                       : 'bg-[#E7E3DC] text-[#27272A] dark:bg-[#242428] dark:text-[#E4E4E7]';

@@ -65,7 +65,7 @@ export function buildMeetingIcs(params: MeetingIcsParams): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Hub TechGenie//Date de rencontre//FR',
+    'PRODID:-//Hub TechGenie//Planification//FR',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

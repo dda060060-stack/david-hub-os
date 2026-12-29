@@ -182,7 +182,7 @@ export const AnnouncementsModule: React.FC = () => {
             Annonces
           </h1>
           <p className="mt-2 max-w-[56ch] text-sm text-fg-muted">
-            Informations officielles, mises à jour et événements de Hub TechGenie &amp; CGE U-AUBEN.
+            Informations officielles, mises à jour et événements de Hub TechGenie &amp; Projet Génie Électrique.
           </p>
         </div>
 

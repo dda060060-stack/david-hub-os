@@ -71,7 +71,7 @@ export const SyncStepPersonal: React.FC<SyncStepPersonalProps> = ({
               maxLength={80}
               value={participantAffiliation}
               onChange={(e) => onAffiliationChange(e.target.value)}
-              placeholder="Ex. GE2 — U-AUBEN / CGE"
+              placeholder="Ex. GE2 — Club Électronique"
               className="hub-input py-2.5 text-sm"
             />
           </div>
@@ -98,11 +98,11 @@ export const SyncStepPersonal: React.FC<SyncStepPersonalProps> = ({
           </div>
         </div>
 
-        {/* Post-scan discreet banner (neutral fill + thin orange border + orange text) */}
+        {/* Post-scan discreet banner */}
         {aiDetectedSlots && aiDetectedSlots.length > 0 && (
-          <div className="space-y-2 rounded-xl border border-brand-orange/60 bg-surface-deep px-4 py-3">
+          <div className="space-y-2 rounded-xl border border-line-strong bg-surface-deep px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-medium text-brand-orange">
+              <p className="text-xs font-medium text-fg-strong">
                 {aiDetectedSlots.length} cours détecté{aiDetectedSlots.length > 1 ? 's' : ''} — vos
                 heures libres ont été cochées en bleu. Vérifiez puis enregistrez.
               </p>
@@ -157,7 +157,7 @@ export const SyncStepPersonal: React.FC<SyncStepPersonalProps> = ({
         />
 
         {saveError && (
-          <p className="rounded-xl border border-brand-orange/60 bg-surface-deep px-4 py-2.5 text-xs text-brand-orange">
+          <p className="rounded-xl border border-line-strong bg-surface-deep px-4 py-2.5 text-xs text-danger">
             {saveError}
           </p>
         )}

@@ -8,14 +8,14 @@ interface PrivacyPolicyProps {
 const SECTIONS: { title: string; body: string }[] = [
   {
     title: '1. Présentation & responsable',
-    body: "Hub TechGenie (https://david-hub-os.vercel.app) est une plateforme communautaire et étudiante dédiée au partage de ressources techniques, aux annonces, à l'organisation du club CGE U-AUBEN et à la planification de dates de rencontre. Responsable et contact : dda060060@gmail.com.",
+    body: "Hub TechGenie (https://david-hub-os.vercel.app) est une plateforme communautaire et étudiante dédiée au partage de ressources techniques, aux annonces, au Projet Génie Électrique et à la planification de rencontres & événements. Responsable et contact : dda060060@gmail.com.",
   },
   {
     title: '2. Authentification & données de compte',
     body: "La connexion par Google (nom, adresse e-mail et photo de profil si fournie) ou par e-mail / mot de passe est gérée directement par Firebase Authentication (Google). Ces données servent uniquement à identifier votre compte, créer vos salles et gérer vos droits d'accès. Aucune donnée personnelle n'est vendue, louée ou utilisée à des fins publicitaires.",
   },
   {
-    title: '3. Données du module « Date de rencontre »',
+    title: '3. Données du module « Planification de rencontres & événements »',
     body: "Lorsque vous participez à une salle (connecté ou invité), les informations saisies — prénom ou pseudo, filière / université / club (optionnel) et créneaux de disponibilité — sont enregistrées dans Firebase Firestore afin de calculer et d'afficher les disponibilités communes du groupe. Elles sont visibles par les personnes disposant du lien ou du code de la salle.",
   },
   {

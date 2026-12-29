@@ -82,11 +82,11 @@ export const SyncStepShare: React.FC<SyncStepShareProps> = ({
       {/* Summary Card */}
       <section
         className={`hub-card space-y-4 p-6 ${
-          isValidated ? 'border-[1.5px] border-brand-orange' : ''
+          isValidated ? 'border-fg-strong/40' : ''
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className={isValidated ? 'hub-chip-orange inline-flex items-center gap-1' : 'hub-chip'}>
+          <span className={isValidated ? 'hub-chip-solid inline-flex items-center gap-1' : 'hub-chip-blue inline-flex items-center gap-1'}>
             <CalendarCheck2 className="h-3 w-3" />
             {isValidated ? 'Créneau validé' : targetSlot ? 'Recommandation #1' : 'En attente de votes'}
           </span>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarCheck2, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarCheck2, Check, Trash2 } from 'lucide-react';
 import {
   CommonSlotCandidate,
   Meeting,
@@ -89,20 +89,18 @@ export const SyncStepResults: React.FC<SyncStepResultsProps> = ({
                 <div
                   key={`${slot.dayIndex}-${slot.startHour}`}
                   className={`spotlight hub-card flex flex-col justify-between gap-3 p-4 ${
-                    isThisValidated
-                      ? 'border-[1.5px] border-brand-orange'
-                      : idx === 0
-                        ? 'border-brand-orange/50'
-                        : ''
+                    isThisValidated ? 'border-fg-strong/40' : ''
                   }`}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={
-                          isThisValidated || idx === 0
-                            ? 'hub-chip-orange font-mono'
-                            : 'hub-chip font-mono'
+                          isThisValidated
+                            ? 'hub-chip-solid font-mono'
+                            : idx === 0
+                              ? 'hub-chip-blue font-mono'
+                              : 'hub-chip font-mono'
                         }
                       >
                         #{idx + 1}
@@ -142,12 +140,15 @@ export const SyncStepResults: React.FC<SyncStepResultsProps> = ({
                       }
                       className={
                         isThisValidated
-                          ? 'inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-brand-orange/70 bg-surface-deep py-2 text-xs font-semibold text-brand-orange transition-colors hover:border-brand-orange'
+                          ? 'inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#141416] py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-black'
                           : 'hub-btn-blue w-full py-2 text-xs'
                       }
                     >
                       {isThisValidated ? (
-                        <>● Validé</>
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Validé
+                        </>
                       ) : (
                         <>
                           <CalendarCheck2 className="h-3.5 w-3.5" />
@@ -201,7 +202,7 @@ export const SyncStepResults: React.FC<SyncStepResultsProps> = ({
               Meilleur
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-[2px] border-[1.5px] border-brand-orange bg-white dark:bg-[#18181B]" />
+              <span className="h-2 w-2 rounded-[2px] bg-[#141416] dark:bg-white" />
               Validé
             </span>
           </div>
@@ -282,7 +283,7 @@ export const SyncStepResults: React.FC<SyncStepResultsProps> = ({
                       <p className="truncate text-xs text-fg-muted">{p.affiliation}</p>
                     )}
                     <div className="flex items-center gap-2 pt-0.5">
-                      <span className={p.mode === 'ai' ? 'hub-chip-orange' : 'hub-chip'}>
+                      <span className={p.mode === 'ai' ? 'hub-chip-blue' : 'hub-chip'}>
                         {MODE_LABELS[p.mode] ?? 'Manuel'}
                       </span>
                       <span className="font-mono text-[10px] text-fg-subtle">

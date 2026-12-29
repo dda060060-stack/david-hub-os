@@ -21,8 +21,6 @@ export default {
         'brand-hover': 'rgb(var(--brand-hover) / <alpha-value>)',
         'brand-blue': 'rgb(var(--brand-blue) / <alpha-value>)',
         'brand-blue-hover': 'rgb(var(--brand-blue-hover) / <alpha-value>)',
-        'brand-orange': 'rgb(var(--brand-orange) / <alpha-value>)',
-        'brand-orange-hover': 'rgb(var(--brand-orange-hover) / <alpha-value>)',
         success: 'rgb(var(--success) / <alpha-value>)',
         warning: 'rgb(var(--warning) / <alpha-value>)',
         danger: 'rgb(var(--danger) / <alpha-value>)',

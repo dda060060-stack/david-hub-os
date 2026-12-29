@@ -1,7 +1,7 @@
 {
   "name": "Hub TechGenie",
   "short_name": "TechGenie",
-  "description": "Portail Hub TechGenie — Ressources, Annonces, Date de rencontre & CGE U-AUBEN.",
+  "description": "Portail Hub TechGenie — Ressources, Annonces, Planification de rencontres & événements et Projet Génie Électrique.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

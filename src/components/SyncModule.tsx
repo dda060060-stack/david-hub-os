@@ -602,7 +602,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
             Salle introuvable
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-fg-muted">
-            Aucune salle Date de rencontre ne correspond au code{' '}
+            Aucune salle de planification ne correspond au code{' '}
             <span className="font-mono text-fg-strong">{activeCode}</span>. Vérifiez le lien
             partagé ou créez une nouvelle salle.
           </p>
@@ -666,7 +666,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
 
       {/* 3-Step Navigation Bar */}
       <nav
-        aria-label="Étapes Date de rencontre"
+        aria-label="Étapes de planification"
         className="flex gap-1.5 overflow-x-auto rounded-2xl border border-line bg-surface p-1.5"
       >
         {steps.map((step) => {
