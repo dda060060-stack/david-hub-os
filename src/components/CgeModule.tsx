@@ -5,7 +5,6 @@ import {
   FolderPlus,
   ImagePlus,
   Plus,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { CgeProject, ProjectResource, ProjectResourceType } from '../types';
@@ -31,39 +30,6 @@ type ProjectTab = 'ongoing' | 'completed' | 'submit';
 
 const ADMIN_EMAIL = 'dda060060@gmail.com';
 
-const SAMPLE_PROJECTS: ProjectInput[] = [
-  {
-    title: 'Banc didactique solaire',
-    domain: 'Solaire',
-    summary: 'Maquette pédagogique PV + régulateur MPPT + mesure courant/tension.',
-    description:
-      'Conception et câblage d’un banc didactique complet permettant d’observer le comportement d’un panneau solaire, d’un régulateur MPPT et d’une batterie LiFePO4 sous différentes charges.',
-    lead: 'Équipe Énergie',
-    team: 'Équipe Énergie',
-    deadline: getDateKeyOffset(21),
-    progress: 65,
-    status: 'actif',
-    skillsNeeded: ['Solaire PV', 'Schéma unifilaire', 'Mesures'],
-    isSample: true,
-    resources: [],
-  },
-  {
-    title: 'Initiation Automatisme & API',
-    domain: 'Automatisme',
-    summary: 'Simulateur pédagogique de feux tricolores et commande moteur.',
-    description:
-      'Atelier pratique progressif pour découvrir le GRAFCET, la logique séquentielle et la programmation Ladder sur automate programmable.',
-    lead: 'Équipe Automatisme',
-    team: 'Équipe Automatisme',
-    deadline: getDateKeyOffset(14),
-    progress: 100,
-    status: 'termine',
-    skillsNeeded: ['GRAFCET', 'Ladder', 'Câblage'],
-    isSample: true,
-    resources: [],
-  },
-];
-
 function detectResourceType(url: string): ProjectResourceType {
   const lower = url.trim().toLowerCase();
   if (isGoogleDriveFolderUrl(url)) return 'folder';
@@ -81,7 +47,6 @@ export const CgeModule: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<ProjectTab>('ongoing');
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [sampleMenuOpen, setSampleMenuOpen] = useState(false);
 
   // Admin-only create/edit project modal
   const [projectModalOpen, setProjectModalOpen] = useState(false);
@@ -109,7 +74,6 @@ export const CgeModule: React.FC = () => {
     demoUrl: '',
     skillsNeeded: [],
     resources: [],
-    isSample: false,
   });
 
   const ongoingProjects = useMemo(
@@ -151,7 +115,6 @@ export const CgeModule: React.FC = () => {
       demoUrl: '',
       skillsNeeded: [],
       resources: [],
-      isSample: false,
     });
     setProjectModalOpen(true);
   };
@@ -178,7 +141,6 @@ export const CgeModule: React.FC = () => {
       demoUrl: project.demoUrl ?? '',
       skillsNeeded: project.skillsNeeded ?? [],
       resources: project.resources ?? [],
-      isSample: project.isSample ?? false,
     });
     setProjectModalOpen(true);
   };
@@ -306,7 +268,6 @@ export const CgeModule: React.FC = () => {
       demoUrl: projectForm.demoUrl?.trim(),
       skillsNeeded: skills,
       resources: cleanedResources,
-      isSample: editingProject?.isSample ?? false,
     };
 
     setSaving(true);
@@ -321,16 +282,6 @@ export const CgeModule: React.FC = () => {
       );
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleInsertSample = async (sample: ProjectInput) => {
-    setSampleMenuOpen(false);
-    try {
-      await createProject(sample);
-      setActiveTab(sample.status === 'termine' ? 'completed' : 'ongoing');
-    } catch {
-      window.alert('Impossible d’insérer le pré-exemple pour le moment.');
     }
   };
 
@@ -377,40 +328,10 @@ export const CgeModule: React.FC = () => {
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isAdmin && activeTab !== 'submit' && (
-            <>
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setSampleMenuOpen((prev) => !prev)}
-                  className="hub-btn-secondary"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Pré-exemples
-                </button>
-                {sampleMenuOpen && (
-                  <div className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-line-strong bg-surface shadow-xl">
-                    {SAMPLE_PROJECTS.map((s) => (
-                      <button
-                        key={s.title}
-                        type="button"
-                        onClick={() => handleInsertSample(s)}
-                        className="flex w-full flex-col items-start px-3.5 py-2.5 text-left transition-colors hover:bg-fg/[0.06]"
-                      >
-                        <span className="text-xs font-semibold text-fg-strong">{s.title}</span>
-                        <span className="font-mono text-[10px] text-fg-subtle">
-                          {s.status === 'termine' ? 'Réalisé' : 'En cours'} · Exemple
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <button type="button" onClick={openNewProject} className="hub-btn-secondary">
-                <Plus className="h-4 w-4" />
-                Ajouter
-              </button>
-            </>
+            <button type="button" onClick={openNewProject} className="hub-btn-secondary">
+              <Plus className="h-4 w-4" />
+              Ajouter un projet
+            </button>
           )}
 
           <button
@@ -558,7 +479,7 @@ export const CgeModule: React.FC = () => {
                 required
                 value={projectForm.title}
                 onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
-                placeholder="Ex : Banc didactique solaire"
+                placeholder="Ex : Station météo connectée"
                 className="hub-input"
               />
             </div>

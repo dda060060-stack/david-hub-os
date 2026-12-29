@@ -221,11 +221,6 @@ export const ProjectBentoCard: React.FC<ProjectBentoCardProps> = ({
           >
             {isCompleted ? 'Réalisé' : project.status === 'pause' ? 'En pause' : 'En cours'}
           </span>
-          {project.isSample && (
-            <span className="inline-flex items-center rounded-full border border-white/25 bg-black/55 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-white/90 backdrop-blur-sm">
-              Exemple
-            </span>
-          )}
           {project.domain && (
             <span className="font-mono text-[10px] uppercase tracking-wider text-white/75">
               {project.domain}

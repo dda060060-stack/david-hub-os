@@ -221,7 +221,6 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               <span className={isCompleted ? 'hub-chip' : 'hub-chip-blue'}>
                 {isCompleted ? 'Réalisé' : project.status === 'pause' ? 'En pause' : 'En cours'}
               </span>
-              {project.isSample && <span className="hub-chip">Exemple</span>}
               {project.domain && <span className="hub-chip">{project.domain}</span>}
             </div>
 
