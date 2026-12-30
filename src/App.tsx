@@ -7,6 +7,7 @@ import { Layout } from './components/Layout';
 import { Preloader } from './components/Preloader';
 import { Dashboard } from './components/Dashboard';
 import { PrivacyPolicy } from './components/PrivacyPolicy';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 /*
  * Modules personnels volontairement désactivés du routage public pour le moment
@@ -105,7 +106,7 @@ const AppShell: React.FC = () => {
       {isPrivacyRoute ? (
         <PrivacyPolicy onBackHome={goHomeFromPrivacy} />
       ) : (
-        <>
+        <ErrorBoundary resetKey={renderedTab}>
           {renderedTab === 'dashboard' && <Dashboard onNavigate={handleTabChange} />}
           {renderedTab !== 'dashboard' && (
             <Suspense fallback={<TabFallback />}>
@@ -117,7 +118,7 @@ const AppShell: React.FC = () => {
               )}
             </Suspense>
           )}
-        </>
+        </ErrorBoundary>
       )}
     </Layout>
   );

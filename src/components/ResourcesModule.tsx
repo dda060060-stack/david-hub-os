@@ -639,7 +639,7 @@ export const ResourcesModule: React.FC = () => {
 
                   {item.tags && item.tags.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
-                      {item.tags.slice(0, 4).map((tag) => (
+                      {(Array.isArray(item.tags) ? item.tags : []).slice(0, 4).map((tag) => (
                         <span key={tag} className="hub-chip text-[10px]">
                           {tag}
                         </span>
