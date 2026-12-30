@@ -240,15 +240,23 @@ const ResourceThumbnail: React.FC<ResourceThumbnailProps> = ({ src, alt, categor
 
   const showImage = Boolean(src && !failed);
 
+  const isSchema = category === 'Image / Schéma';
+
   return (
-    <div className="relative mb-4 aspect-video w-full overflow-hidden rounded-xl border border-line bg-[#EFEAE0] dark:bg-[#141414]">
+    <div
+      className={`relative mb-4 aspect-video w-full overflow-hidden rounded-xl border border-line ${
+        isSchema ? 'bg-[#F5F2EB] p-2 dark:bg-[#0D0D0F]' : 'bg-[#EFEAE0] dark:bg-[#141414]'
+      }`}
+    >
       {showImage ? (
         <img
           src={src!}
           alt={alt}
           loading="lazy"
           onError={() => setFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-500 ease-koda-out group-hover:scale-[1.03]"
+          className={`h-full w-full transition-transform duration-500 ease-koda-out group-hover:scale-[1.03] ${
+            isSchema ? 'object-contain rounded-lg' : 'object-cover'
+          }`}
         />
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-fg-subtle">

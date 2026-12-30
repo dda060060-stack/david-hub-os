@@ -5,15 +5,31 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
-import { CgeProject } from '../types';
+import { CgeProject, VisibilityStatus } from '../types';
 import { db, isFirebaseConfigured } from '../services/firebase';
+import { useHub } from '../context/HubContext';
+
+const ADMIN_EMAIL = 'dda060060@gmail.com';
 
 export type ProjectInput = Omit<CgeProject, 'id' | 'createdAt' | 'updatedAt'>;
+
+function getCreatedAtMs(val: CgeProject['createdAt']): number {
+  if (!val) return 0;
+  if (typeof val === 'string') {
+    const t = Date.parse(val);
+    return Number.isNaN(t) ? 0 : t;
+  }
+  if (typeof val === 'object' && typeof (val as { toDate?: () => Date }).toDate === 'function') {
+    return (val as { toDate: () => Date }).toDate().getTime();
+  }
+  return 0;
+}
 
 /**
  * Cleans undefined values (Firestore rejects undefined field values) and
@@ -66,11 +82,17 @@ function buildProjectPayload(input: ProjectInput) {
   if (typeof input.isSample === 'boolean') {
     payload.isSample = input.isSample;
   }
+  if (input.visibility === 'draft' || input.visibility === 'published') {
+    payload.visibility = input.visibility;
+  }
 
   return payload;
 }
 
 export function useProjects() {
+  const { user } = useHub();
+  const isAdmin = Boolean(user?.email && user.email.toLowerCase() === ADMIN_EMAIL);
+
   const [projects, setProjects] = useState<CgeProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,14 +103,20 @@ export function useProjects() {
       return;
     }
 
-    const q = query(collection(db, 'projects'), orderBy('createdAt', 'desc'));
+    // Non-admin visitors strictly query published items; client-side sort avoids composite indexes
+    const q = isAdmin
+      ? query(collection(db, 'projects'))
+      : query(collection(db, 'projects'), where('visibility', '==', 'published'));
+
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const rows: CgeProject[] = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<CgeProject, 'id'>),
-        }));
+        const rows: CgeProject[] = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CgeProject, 'id'>),
+          }))
+          .sort((a, b) => getCreatedAtMs(b.createdAt) - getCreatedAtMs(a.createdAt));
         setProjects(rows);
         setLoading(false);
         setError(null);
@@ -100,13 +128,24 @@ export function useProjects() {
     );
 
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
 
   const createProject = useCallback(async (input: ProjectInput) => {
     if (!db) throw new Error('Base de données non disponible.');
     const payload = buildProjectPayload(input);
     await addDoc(collection(db, 'projects'), {
       ...payload,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }, []);
+
+  const createProjectWithId = useCallback(async (docId: string, input: ProjectInput) => {
+    if (!db) throw new Error('Base de données non disponible.');
+    const payload = buildProjectPayload(input);
+    await setDoc(doc(db, 'projects', docId), {
+      ...payload,
+      visibility: 'draft' as VisibilityStatus,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -121,10 +160,27 @@ export function useProjects() {
     });
   }, []);
 
+  const setProjectVisibility = useCallback(async (id: string, visibility: VisibilityStatus) => {
+    if (!db) throw new Error('Base de données non disponible.');
+    await updateDoc(doc(db, 'projects', id), {
+      visibility,
+      updatedAt: serverTimestamp(),
+    });
+  }, []);
+
   const deleteProject = useCallback(async (id: string) => {
     if (!db) throw new Error('Base de données non disponible.');
     await deleteDoc(doc(db, 'projects', id));
   }, []);
 
-  return { projects, loading, error, createProject, updateProject, deleteProject };
+  return {
+    projects,
+    loading,
+    error,
+    createProject,
+    createProjectWithId,
+    updateProject,
+    setProjectVisibility,
+    deleteProject,
+  };
 }

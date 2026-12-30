@@ -34,6 +34,7 @@ rules_version = '2';
 //   - linkUrl: string (optional, "" or starts with "https://", max 500 chars)
 //   - thumbnailUrl: string (optional, "", "https://..." <= 1000 chars, or base64 image data URL <= 350000 chars)
 //   - pinned: bool (optional) - whether pinned at top
+//   - visibility: string (optional, one of ["draft", "published"]) - publication visibility (keeps existing status field on projects intact)
 //   - authorName: string (required, 1..80 chars) - display name of author
 //   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
 //   - updatedAt: timestamp | string (optional, ISO 8601 if string)
@@ -65,6 +66,7 @@ rules_version = '2';
 //   - deadline: string (optional, 0..32 chars) - target deadline
 //   - progress: number (required, 0..100) - completion percentage
 //   - status: string (required, one of ["actif", "pause", "termine"]) - project status
+//   - visibility: string (optional, one of ["draft", "published"]) - publication visibility (keeps existing status field on projects intact)
 //   - imageUrl: string (optional, "", "https://..." <= 1000 chars, or base64 image data URL <= 300000 chars)
 //   - domain: string (optional, 0..80 chars) - project domain
 //   - summary: string (optional, 0..300 chars) - short summary
@@ -222,6 +224,7 @@ service cloud.firestore {
           'linkUrl',
           'thumbnailUrl',
           'pinned',
+          'visibility',
           'authorName',
           'createdAt',
           'updatedAt'
@@ -247,6 +250,7 @@ service cloud.firestore {
           )
         )) &&
         (!('pinned' in doc) || doc.pinned is bool) &&
+        (!('visibility' in doc) || (doc.visibility is string && doc.visibility in ['draft', 'published'])) &&
         doc.authorName is string &&
         doc.authorName.size() >= 1 &&
         doc.authorName.size() <= 80 &&
@@ -321,6 +325,7 @@ service cloud.firestore {
           'deadline',
           'progress',
           'status',
+          'visibility',
           'imageUrl',
           'domain',
           'summary',
@@ -342,6 +347,7 @@ service cloud.firestore {
         (!('deadline' in doc) || (doc.deadline is string && doc.deadline.size() <= 32)) &&
         doc.status is string &&
         doc.status in ['actif', 'pause', 'termine'] &&
+        (!('visibility' in doc) || (doc.visibility is string && doc.visibility in ['draft', 'published'])) &&
         doc.progress is number &&
         doc.progress >= 0 &&
         doc.progress <= 100 &&
@@ -489,9 +495,9 @@ service cloud.firestore {
       }
     }
 
-    // Public announcements collection: readable by all visitors, writable only by owner admin
+    // Announcements collection: published items readable by all visitors, drafts & writes restricted to owner admin
     match /announcements/{announcementId} {
-      allow read: if true;
+      allow read: if resource.data.visibility == 'published' || isAnnouncementAdmin();
       allow create: if isAnnouncementAdmin()
         && isValidAnnouncement(request.resource.data);
       allow update: if isAnnouncementAdmin()
@@ -511,9 +517,9 @@ service cloud.firestore {
       allow delete: if isAnnouncementAdmin();
     }
 
-    // Public projects collection: readable by all visitors, writable only by owner admin
+    // Projects collection: published items readable by all visitors, drafts & writes restricted to owner admin
     match /projects/{projectId} {
-      allow read: if true;
+      allow read: if resource.data.visibility == 'published' || isAdmin();
       allow create: if isAdmin()
         && isValidProject(request.resource.data);
       allow update: if isAdmin()

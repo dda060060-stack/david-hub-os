@@ -57,6 +57,8 @@ export interface ProjectResource {
   type: ProjectResourceType;
 }
 
+export type VisibilityStatus = 'draft' | 'published';
+
 export interface CgeProject {
   id: string;
   title: string;
@@ -65,6 +67,7 @@ export interface CgeProject {
   progress: number; // 0-100
   description: string;
   status: 'actif' | 'pause' | 'termine';
+  visibility?: VisibilityStatus;
   // Optional rich showcase fields (backward-compatible with existing data)
   imageUrl?: string;
   domain?: string;
@@ -143,6 +146,7 @@ export interface Announcement {
   linkUrl?: string;
   thumbnailUrl?: string;
   pinned?: boolean;
+  visibility?: VisibilityStatus;
   authorName: string;
   createdAt?: string | { toDate: () => Date };
   updatedAt?: string | { toDate: () => Date };

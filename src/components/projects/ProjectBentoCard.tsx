@@ -18,6 +18,7 @@ interface ProjectBentoCardProps {
   onOpen: (project: CgeProject) => void;
   onEdit?: (project: CgeProject) => void;
   onDelete?: (project: CgeProject) => void;
+  onToggleVisibility?: (project: CgeProject) => void;
 }
 
 function getDomainIcon(domain?: string, title?: string) {
@@ -88,11 +89,14 @@ export const ProjectBentoCard: React.FC<ProjectBentoCardProps> = ({
   onOpen,
   onEdit,
   onDelete,
+  onToggleVisibility,
 }) => {
   const [imgError, setImgError] = useState(false);
   const DomainIcon = getDomainIcon(project.domain, project.title);
   const hasValidImage = Boolean(project.imageUrl && project.imageUrl.trim() && !imgError);
   const isCompleted = project.status === 'termine';
+  const isDraft = project.visibility === 'draft';
+  const isUnsetVisibility = !project.visibility;
   const excerpt = project.summary?.trim() || project.description;
   const resourcesCount =
     (project.resources?.length ?? 0) +
@@ -174,6 +178,18 @@ export const ProjectBentoCard: React.FC<ProjectBentoCardProps> = ({
       <div className="pointer-events-none absolute right-3.5 top-3.5 z-30 flex items-center gap-1.5">
         {isAdmin && onEdit && onDelete && (
           <div className="pointer-events-auto flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+            {onToggleVisibility && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleVisibility(project);
+                }}
+                className="rounded-full border border-white/25 bg-black/75 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm transition-colors hover:bg-brand-blue hover:border-brand-blue"
+              >
+                {project.visibility === 'published' ? 'Passer en brouillon' : 'Publier'}
+              </button>
+            )}
             <button
               type="button"
               onClick={(e) => {
@@ -221,6 +237,11 @@ export const ProjectBentoCard: React.FC<ProjectBentoCardProps> = ({
           >
             {isCompleted ? 'Réalisé' : project.status === 'pause' ? 'En pause' : 'En cours'}
           </span>
+          {isAdmin && (isDraft || isUnsetVisibility) && (
+            <span className="inline-flex items-center rounded-full border border-white/30 bg-black/75 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
+              {isDraft ? 'BROUILLON' : 'SANS STATUT'}
+            </span>
+          )}
           {project.domain && (
             <span className="font-mono text-[10px] uppercase tracking-wider text-white/75">
               {project.domain}
