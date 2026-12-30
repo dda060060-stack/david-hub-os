@@ -306,15 +306,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           </div>
 
           {/* z-30: Foreground brand lockup (unified horizontal layout on all viewports) */}
-          <div className="relative z-30 flex w-full max-w-[82%] flex-row items-center gap-3 text-left sm:max-w-[78%] sm:gap-7">
+          <div className="relative z-30 flex w-full max-w-full flex-row items-center gap-2.5 text-left sm:max-w-[78%] sm:gap-7">
             <BrandLogoAnimated
               variant="color"
-              className="h-14 w-14 shrink-0 sm:h-28 sm:w-28 lg:h-32 lg:w-32"
+              className="h-12 w-12 shrink-0 sm:h-28 sm:w-28 lg:h-32 lg:w-32"
               alt="Logo officiel Hub TechGenie"
             />
 
             {/* Vertical animated divider with blue & orange terminal dots */}
-            <div className="relative flex h-16 w-3 shrink-0 items-center justify-center sm:h-24 sm:w-4">
+            <div className="relative flex h-14 w-2.5 shrink-0 items-center justify-center sm:h-24 sm:w-4">
               <span className="hero-divider-line block h-full w-[1.5px] bg-white/35" />
               <span className="absolute top-0 h-1.5 w-1.5 rounded-full bg-[#0EA5E9] sm:h-2 sm:w-2" />
               <span className="absolute bottom-0 h-1.5 w-1.5 rounded-full bg-[#F97316] sm:h-2 sm:w-2" />
@@ -334,11 +334,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <span className="hero-dash-blue h-[2.5px] w-6 rounded-full bg-[#0EA5E9] sm:h-[3px] sm:w-8" />
               </div>
 
-              {/* Balanced 2-line domains on mobile so ÉLECTRICITÉ never sits alone */}
-              <p className="hero-sub-1 mt-1.5 font-mono text-[8.5px] font-medium uppercase leading-tight tracking-[0.1em] text-white/95 sm:mt-3 sm:text-xs sm:tracking-[0.2em]">
-                <span className="block sm:inline">Électronique • Robotique</span>
-                <span className="hidden sm:inline"> • </span>
-                <span className="block sm:inline">Automatisme • Électricité</span>
+              {/* Strict 2 balanced lines on mobile (never 4 wrapped lines) */}
+              <p className="hero-sub-1 mt-1.5 font-mono text-[8px] font-medium uppercase leading-snug tracking-[0.06em] text-white/95 sm:mt-3 sm:text-xs sm:tracking-[0.2em]">
+                <span className="block whitespace-nowrap sm:inline">Électronique · Robotique</span>
+                <span className="hidden sm:inline"> · </span>
+                <span className="block whitespace-nowrap sm:inline">Automatisme · Électricité</span>
               </p>
               <p className="hero-sub-2 mt-1 text-[10px] leading-snug text-white/75 sm:mt-1.5 sm:text-sm sm:text-white/65">
                 Ingénierie, Prototypage &amp; Systèmes Intelligents

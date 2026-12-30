@@ -335,14 +335,25 @@ export const CgeModule: React.FC = () => {
   return (
     <div className="space-y-6 pb-12 animate-appear">
       {/* Header with dedicated vector emblem */}
-      <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-start gap-4">
-          <ProjectEmblem />
+      <header className="flex flex-col gap-4 rounded-2xl border border-line/70 bg-ink/80 p-4 backdrop-blur-sm sm:flex-row sm:items-end sm:justify-between sm:rounded-none sm:border-x-0 sm:border-t-0 sm:border-b sm:border-line sm:bg-transparent sm:p-0 sm:pb-6 sm:backdrop-blur-none">
+        <div className="min-w-0 sm:flex sm:items-start sm:gap-4">
+          {/* Desktop emblem */}
+          <div className="hidden shrink-0 sm:block">
+            <ProjectEmblem />
+          </div>
+
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg-strong sm:text-3xl">
-              Projet Génie Électrique
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-fg-muted">
+            {/* Mobile: emblem + title inline on one compact row */}
+            <div className="flex items-center gap-3 sm:block">
+              <div className="shrink-0 sm:hidden">
+                <ProjectEmblem />
+              </div>
+              <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-fg-strong sm:text-3xl">
+                Projet Génie Électrique
+              </h1>
+            </div>
+
+            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-fg-muted sm:mt-1.5">
               Projets techniques, réalisations, collaboration, formations et vie du Club Génie
               Électrique.
             </p>
@@ -350,7 +361,7 @@ export const CgeModule: React.FC = () => {
               {['Collaboration', 'Club', 'Formations', 'Conférences', 'Rencontres'].map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center rounded-full border border-line px-2.5 py-0.5 font-mono text-[10px] text-fg-muted"
+                  className="inline-flex items-center rounded-full border border-line bg-surface-deep/70 px-2.5 py-0.5 font-mono text-[10px] text-fg-muted sm:bg-transparent"
                 >
                   {tag}
                 </span>
@@ -359,9 +370,13 @@ export const CgeModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
           {isAdmin && activeTab !== 'submit' && (
-            <button type="button" onClick={openNewProject} className="hub-btn-secondary">
+            <button
+              type="button"
+              onClick={openNewProject}
+              className="hub-btn-secondary w-full justify-center sm:w-auto"
+            >
               <Plus className="h-4 w-4" />
               Ajouter un projet
             </button>
@@ -370,7 +385,7 @@ export const CgeModule: React.FC = () => {
           <button
             type="button"
             onClick={() => handleTabChange('submit')}
-            className="hub-btn-blue rounded-full px-5"
+            className="hub-btn-blue w-full justify-center rounded-full px-5 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Soumettre un projet / une demande</span>
