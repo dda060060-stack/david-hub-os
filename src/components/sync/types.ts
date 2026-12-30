@@ -1,13 +1,18 @@
 import { Meeting, MeetingType } from '../../types';
-import { SYNC_END_HOUR, SYNC_HOURS, getSlotKey } from '../../services/sync';
+import {
+  formatHalfHour,
+  formatHalfHourColon,
+  getColumnDate,
+  getSlotKey,
+} from '../../services/sync';
 
-export const CALENDAR_ROW_HEIGHT = 28; // compact Google Agenda row height (15h = 420px)
-export const CALENDAR_DAYS_LOWER = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'] as const;
+export const CALENDAR_HALF_ROW_HEIGHT = 18; // compact 30-min row height (1h = 36px, 12h = 432px)
+export const CALENDAR_ROW_HEIGHT = 36;
 
 export const MODE_LABELS = {
   manual: 'Manuel',
   academic: 'Académique',
-  ai: 'IA',
+  ai: 'Scan',
 } as const;
 
 export interface DetectedBusySlot {
@@ -19,7 +24,7 @@ export interface DetectedBusySlot {
 
 export interface MergedBlock {
   startHour: number;
-  endHour: number; // exclusive
+  endHour: number; // exclusive (supports 0.5 increments)
   count: number;
   kind: 'mine' | 'partial' | 'best' | 'validated';
 }
@@ -31,11 +36,8 @@ export function getDayNumberLabel(
   type: MeetingType,
   weekStart?: string
 ): string {
-  if (type !== 'week' || !weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) {
-    return `${dayIndex + 1}`;
-  }
-  const [y, m, d] = weekStart.split('-').map(Number);
-  const date = new Date(y, m - 1, d + dayIndex);
+  const date = getColumnDate(dayIndex, type, weekStart);
+  if (!date) return `${dayIndex + 1}`;
   return String(date.getDate());
 }
 
@@ -52,20 +54,35 @@ export function isSlotInValidated(
   );
 }
 
-export function mergePersonalDayRuns(dayIndex: number, selectedSlots: Set<string>): MergedBlock[] {
+export function mergePersonalDayRuns(
+  dayIndex: number,
+  selectedSlots: Set<string>,
+  halfHours: number[]
+): MergedBlock[] {
   const blocks: MergedBlock[] = [];
   let runStart: number | null = null;
-  for (const h of SYNC_HOURS) {
+  let lastH = 0;
+
+  for (const h of halfHours) {
     const active = selectedSlots.has(getSlotKey(dayIndex, h));
     if (active && runStart === null) {
       runStart = h;
+      lastH = h;
+    } else if (active && runStart !== null) {
+      if (Math.abs(h - (lastH + 0.5)) < 1e-6) {
+        lastH = h;
+      } else {
+        blocks.push({ startHour: runStart, endHour: lastH + 0.5, count: 1, kind: 'mine' });
+        runStart = h;
+        lastH = h;
+      }
     } else if (!active && runStart !== null) {
-      blocks.push({ startHour: runStart, endHour: h, count: 1, kind: 'mine' });
+      blocks.push({ startHour: runStart, endHour: lastH + 0.5, count: 1, kind: 'mine' });
       runStart = null;
     }
   }
   if (runStart !== null) {
-    blocks.push({ startHour: runStart, endHour: SYNC_END_HOUR, count: 1, kind: 'mine' });
+    blocks.push({ startHour: runStart, endHour: lastH + 0.5, count: 1, kind: 'mine' });
   }
   return blocks;
 }
@@ -74,12 +91,13 @@ export function mergeCommonDayRuns(
   dayIndex: number,
   heatmapCounts: Map<string, number>,
   maxCount: number,
-  validatedSlot: Meeting['validatedSlot']
+  validatedSlot: Meeting['validatedSlot'],
+  halfHours: number[]
 ): MergedBlock[] {
   const blocks: MergedBlock[] = [];
   let current: MergedBlock | null = null;
 
-  for (const h of SYNC_HOURS) {
+  for (const h of halfHours) {
     const count = heatmapCounts.get(getSlotKey(dayIndex, h)) ?? 0;
     const isVal = isSlotInValidated(validatedSlot, dayIndex, h);
     if (count === 0 && !isVal) {
@@ -95,11 +113,16 @@ export function mergeCommonDayRuns(
         ? 'best'
         : 'partial';
 
-    if (current && current.kind === kind && current.count === count && current.endHour === h) {
-      current.endHour = h + 1;
+    if (
+      current &&
+      current.kind === kind &&
+      current.count === count &&
+      Math.abs(current.endHour - h) < 1e-6
+    ) {
+      current.endHour = h + 0.5;
     } else {
       if (current) blocks.push(current);
-      current = { startHour: h, endHour: h + 1, count, kind };
+      current = { startHour: h, endHour: h + 0.5, count, kind };
     }
   }
   if (current) blocks.push(current);
@@ -107,9 +130,9 @@ export function mergeCommonDayRuns(
 }
 
 export function formatCompactHour(hour: number): string {
-  return `${String(hour).padStart(2, '0')}h`;
+  return formatHalfHour(hour);
 }
 
 export function formatAgendaHour(hour: number): string {
-  return `${String(hour).padStart(2, '0')}:00`;
+  return formatHalfHourColon(hour);
 }

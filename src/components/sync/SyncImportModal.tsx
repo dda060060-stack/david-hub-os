@@ -93,8 +93,8 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
               Importez votre emploi du temps ou vos dispos
             </h3>
             <p className="text-xs leading-relaxed text-fg-muted sm:text-sm">
-              Choisissez un raccourci rapide ou déposez une capture pour pré-remplir
-              automatiquement vos heures libres.
+              Choisissez un raccourci rapide ou déposez une photo pour pré-remplir automatiquement
+              vos heures libres.
             </p>
           </div>
 
@@ -106,7 +106,9 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
               className="hub-btn-blue px-4 py-2 text-xs"
             >
               <ScanLine className="h-3.5 w-3.5" />
-              {aiCooldownSec > 0 ? `Patientez (${aiCooldownSec}s)` : 'Scanner (IA)'}
+              {aiCooldownSec > 0
+                ? `Patientez (${aiCooldownSec}s)`
+                : 'Scanner mon emploi du temps'}
             </button>
 
             <button
@@ -185,7 +187,7 @@ export const SyncImportModal: React.FC<SyncImportModalProps> = ({
               <Upload className="h-6 w-6 text-fg-muted" />
               <div className="space-y-1">
                 <p className="text-sm font-medium text-fg-strong">
-                  Glissez-déposez votre capture d’emploi du temps ou cliquez pour importer
+                  Glissez-déposez votre photo d’emploi du temps ou cliquez pour importer
                 </p>
                 <p className="font-mono text-[11px] text-fg-subtle">
                   PNG, JPEG, WebP · Compression auto 1400 px · Ctrl+V pris en charge

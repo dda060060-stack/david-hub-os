@@ -5,13 +5,16 @@ import { useHub } from '../context/HubContext';
 import { Modal } from './Modal';
 import {
   ADMIN_EMAIL,
+  SYNC_ALL_HALF_HOURS,
+  SYNC_EARLY_START_HOUR,
   SYNC_END_HOUR,
-  SYNC_HOURS,
+  SYNC_EXTENDED_END_HOUR,
   SYNC_START_HOUR,
   computeSlotAvailability,
   computeTopCommonSlots,
   deleteMeetingParticipant,
   deleteMeetingRoom,
+  expandStorageSlotsToHalfSet,
   formatDayHeader,
   formatHourRange,
   getOrCreateGuestParticipantId,
@@ -245,7 +248,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       setParticipantName(existing.name);
       setParticipantAffiliation(existing.affiliation ?? '');
       setParticipantMode(existing.mode);
-      setSelectedSlots(new Set(existing.freeSlots || []));
+      setSelectedSlots(expandStorageSlotsToHalfSet(existing.freeSlots));
     } else {
       if (user?.displayName) setParticipantName(user.displayName);
       else if (user?.email) setParticipantName(user.email.split('@')[0]);
@@ -288,14 +291,14 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     user && meeting && (meeting.creatorUid === user.uid || isAdmin)
   );
 
-  // Derived analytics
+  // Derived analytics (all expanded to 30-min keys for full backward compatibility)
   const topSlots = useMemo(() => {
     if (!meeting) return [];
     return computeTopCommonSlots(
       participants,
       meeting.durationHours,
-      meeting.startHour || SYNC_START_HOUR,
-      meeting.endHour || SYNC_END_HOUR,
+      SYNC_EARLY_START_HOUR,
+      SYNC_EXTENDED_END_HOUR,
       3
     );
   }, [meeting, participants]);
@@ -303,7 +306,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   const heatmapCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const p of participants) {
-      const seen = new Set(p.freeSlots || []);
+      const seen = expandStorageSlotsToHalfSet(p.freeSlots);
       for (const key of seen) {
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
@@ -320,7 +323,13 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     if (!meeting) return [];
     return Array.from({ length: 7 }, (_, d) => ({
       dayIndex: d,
-      blocks: mergeCommonDayRuns(d, heatmapCounts, maxCommonCount, meeting.validatedSlot),
+      blocks: mergeCommonDayRuns(
+        d,
+        heatmapCounts,
+        maxCommonCount,
+        meeting.validatedSlot,
+        SYNC_ALL_HALF_HOURS
+      ),
     })).filter((g) => g.blocks.length > 0);
   }, [meeting, heatmapCounts, maxCommonCount]);
 
@@ -330,11 +339,11 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       participants,
       inspectedCell.dayIndex,
       inspectedCell.hour,
-      1
+      0.5
     );
     return {
       dayLabel: formatDayHeader(inspectedCell.dayIndex, meeting.type, meeting.weekStart, false),
-      hourLabel: formatHourRange(inspectedCell.hour, 1),
+      hourLabel: formatHourRange(inspectedCell.hour, 0.5),
       availableNames,
       unavailableNames,
     };
@@ -369,7 +378,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     return { slot: null, count: 0, isValidated: false };
   }, [meeting, participants, topSlots]);
 
-  // Painting handlers
+  // Mouse drag painting + touch single-tap handlers
   const toggleSlot = (dayIndex: number, hour: number, force?: 'add' | 'remove') => {
     const key = getSlotKey(dayIndex, hour);
     setSelectedSlots((prev) => {
@@ -382,7 +391,8 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     setParticipantMode((m) => (m === 'ai' ? 'ai' : 'manual'));
   };
 
-  const handlePointerDownCell = (dayIndex: number, hour: number) => {
+  const handlePointerDownCell = (dayIndex: number, hour: number, pointerType: string) => {
+    if (pointerType !== 'mouse') return;
     const key = getSlotKey(dayIndex, hour);
     const action = selectedSlots.has(key) ? 'remove' : 'add';
     isPaintingRef.current = true;
@@ -390,9 +400,46 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     toggleSlot(dayIndex, hour, action);
   };
 
-  const handlePointerEnterCell = (dayIndex: number, hour: number) => {
-    if (!isPaintingRef.current) return;
+  const handlePointerEnterCell = (dayIndex: number, hour: number, pointerType: string) => {
+    if (pointerType !== 'mouse' || !isPaintingRef.current) return;
     toggleSlot(dayIndex, hour, paintActionRef.current);
+  };
+
+  const handleTapCell = (dayIndex: number, hour: number) => {
+    toggleSlot(dayIndex, hour);
+  };
+
+  const applyRangeShortcut = (
+    targetDay: number | 'all',
+    preset: 'morning' | 'afternoon' | 'evening' | 'clear'
+  ) => {
+    const days = targetDay === 'all' ? [0, 1, 2, 3, 4, 5, 6] : [targetDay];
+    if (preset === 'clear') {
+      if (targetDay === 'all') {
+        setSelectedSlots(new Set());
+      } else {
+        setSelectedSlots((prev) => {
+          const next = new Set(prev);
+          for (const h of SYNC_ALL_HALF_HOURS) next.delete(getSlotKey(targetDay, h));
+          return next;
+        });
+      }
+      setParticipantMode('manual');
+      return;
+    }
+
+    const start = preset === 'morning' ? 7 : preset === 'afternoon' ? 13 : 19;
+    const end = preset === 'morning' ? 12.5 : preset === 'afternoon' ? 18.5 : 22.5;
+    setSelectedSlots((prev) => {
+      const next = new Set(prev);
+      for (const d of days) {
+        for (let h = start; h < end; h += 0.5) {
+          next.add(getSlotKey(d, h));
+        }
+      }
+      return next;
+    });
+    setParticipantMode('manual');
   };
 
   const applyShortcut = (preset: 'clear' | 'evenings' | 'weekend') => {
@@ -405,11 +452,11 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       const next = new Set(prev);
       if (preset === 'evenings') {
         for (let d = 0; d < 7; d++) {
-          for (let h = 18; h <= 20; h++) next.add(getSlotKey(d, h));
+          for (let h = 18; h < 21; h += 0.5) next.add(getSlotKey(d, h));
         }
       } else if (preset === 'weekend') {
         for (const d of [5, 6]) {
-          for (let h = 9; h <= 17; h++) next.add(getSlotKey(d, h));
+          for (let h = 9; h < 18; h += 0.5) next.add(getSlotKey(d, h));
         }
       }
       return next;
@@ -484,7 +531,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
 
       const busySet = new Set<string>();
       for (const s of busySlots) {
-        for (let h = s.startHour; h < s.endHour; h++) {
+        for (let h = s.startHour; h < s.endHour; h += 0.5) {
           if (h >= SYNC_START_HOUR && h < SYNC_END_HOUR) {
             busySet.add(getSlotKey(s.dayIndex, h));
           }
@@ -493,7 +540,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
 
       const freeSet = new Set<string>();
       for (let d = 0; d < 7; d++) {
-        for (const h of SYNC_HOURS) {
+        for (let h = SYNC_START_HOUR; h < SYNC_END_HOUR; h += 0.5) {
           const key = getSlotKey(d, h);
           if (!busySet.has(key)) freeSet.add(key);
         }
@@ -545,8 +592,12 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       setSaveMessage('Disponibilités enregistrées.');
       setActiveStep(2);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch {
-      setSaveError('Impossible d’enregistrer vos disponibilités. Réessayez.');
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’enregistrer vos disponibilités. Réessayez.'
+      );
     } finally {
       setSaving(false);
     }
@@ -664,10 +715,10 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
         )}
       </div>
 
-      {/* 3-Step Navigation Bar */}
+      {/* Compact 3-Step Navigation Bar */}
       <nav
         aria-label="Étapes de planification"
-        className="flex gap-1.5 overflow-x-auto rounded-2xl border border-line bg-surface p-1.5"
+        className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1"
       >
         {steps.map((step) => {
           const active = activeStep === step.id;
@@ -676,7 +727,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
               key={step.id}
               type="button"
               onClick={() => setActiveStep(step.id)}
-              className={`flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
                 active
                   ? 'bg-brand-blue text-white'
                   : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg-strong'
@@ -693,6 +744,9 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
         <SyncStepPersonal
           meeting={meeting}
           isSignedIn={Boolean(user)}
+          hasSavedRecord={Boolean(
+            currentParticipantId && participants.some((p) => p.id === currentParticipantId)
+          )}
           participantName={participantName}
           participantAffiliation={participantAffiliation}
           selectedSlots={selectedSlots}
@@ -704,6 +758,8 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
           onAffiliationChange={setParticipantAffiliation}
           onPointerDownCell={handlePointerDownCell}
           onPointerEnterCell={handlePointerEnterCell}
+          onTapCell={handleTapCell}
+          onApplyRangeShortcut={applyRangeShortcut}
           onOpenImportModal={() => {
             setAiError(null);
             setAiModalOpen(true);

@@ -3,9 +3,9 @@ import { MeetingType } from '../types';
 export interface MeetingIcsParams {
   title: string;
   code: string;
-  dayIndex: number; // 0 = Lundi .. 6 = Dimanche
-  startHour: number; // 0..23
-  durationHours: number; // 1..3
+  dayIndex: number; // 0..6 relative to weekStart (or 0=Mon..6=Sun when recurring)
+  startHour: number; // supports 0.5 increments (e.g. 7.5 => 07:30)
+  durationHours: number; // supports 0.5 increments (e.g. 1.5 => 1h30)
   weekStart?: string; // YYYY-MM-DD (required when type === 'week')
   type: MeetingType;
   url: string;
@@ -25,8 +25,14 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-function formatFloatingLocal(date: Date, hour: number): string {
-  return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}T${pad2(hour)}0000`;
+function splitHourMinute(hourFloat: number): { hh: number; mm: number } {
+  const totalMin = Math.round(hourFloat * 60);
+  return { hh: Math.floor(totalMin / 60), mm: totalMin % 60 };
+}
+
+function formatFloatingLocal(date: Date, hourFloat: number): string {
+  const { hh, mm } = splitHourMinute(hourFloat);
+  return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}T${pad2(hh)}${pad2(mm)}00`;
 }
 
 function formatUtcStamp(date: Date): string {
@@ -40,14 +46,46 @@ function resolveStartDate(type: MeetingType, dayIndex: number, weekStart?: strin
     const [y, m, d] = weekStart.split('-').map(Number);
     return new Date(y, m - 1, d + dayIndex);
   }
-  // Recurring: next occurrence of weekday dayIndex (0=Mon..6=Sun) starting from today
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const jsDay = today.getDay(); // 0=Sun..6=Sat
+  const jsDay = today.getDay();
   const todayMonIndex = jsDay === 0 ? 6 : jsDay - 1;
   const delta = (dayIndex - todayMonIndex + 7) % 7;
   today.setDate(today.getDate() + delta);
   return today;
+}
+
+export function getReminderAlarmTime(startHour: number, offsetMinutes = 30): string {
+  const total = Math.max(0, Math.round(startHour * 60) - offsetMinutes);
+  const hh = Math.floor(total / 60) % 24;
+  const mm = total % 60;
+  return `${pad2(hh)}:${pad2(mm)}`;
+}
+
+export function buildGoogleCalendarUrl(params: MeetingIcsParams): string {
+  const startDate = resolveStartDate(params.type, params.dayIndex, params.weekStart);
+  const dtStart = formatFloatingLocal(startDate, params.startHour);
+  const dtEnd = formatFloatingLocal(startDate, params.startHour + params.durationHours);
+
+  const details = [
+    `Salle : ${params.code}`,
+    `Disponibles : ${params.participantsCount}/${params.totalParticipants} participants`,
+    `Lien : ${params.url}`,
+  ].join('\n');
+
+  const query = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: params.title,
+    dates: `${dtStart}/${dtEnd}`,
+    details,
+    ctz: 'Africa/Ouagadougou',
+  });
+
+  if (params.type === 'recurring') {
+    query.set('recur', 'RRULE:FREQ=WEEKLY');
+  }
+
+  return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
 
 export function buildMeetingIcs(params: MeetingIcsParams): string {
@@ -62,6 +100,8 @@ export function buildMeetingIcs(params: MeetingIcsParams): string {
     `Lien : ${params.url}`,
   ];
 
+  const safeTitle = escapeIcsText(params.title);
+
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -74,9 +114,25 @@ export function buildMeetingIcs(params: MeetingIcsParams): string {
     `DTSTART:${dtStart}`,
     `DTEND:${dtEnd}`,
     ...(params.type === 'recurring' ? ['RRULE:FREQ=WEEKLY'] : []),
-    `SUMMARY:${escapeIcsText(params.title)}`,
+    `SUMMARY:${safeTitle}`,
     `DESCRIPTION:${escapeIcsText(descriptionLines.join('\n'))}`,
     `URL:${params.url}`,
+    // 3 reminders: -30 min, -10 min, and 0 min (exact start time)
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:Rappel (dans 30 min) : ${safeTitle}`,
+    'TRIGGER:-PT30M',
+    'END:VALARM',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:Rappel (dans 10 min) : ${safeTitle}`,
+    'TRIGGER:-PT10M',
+    'END:VALARM',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:C’est l’heure : ${safeTitle}`,
+    'TRIGGER:PT0M',
+    'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
   ];
