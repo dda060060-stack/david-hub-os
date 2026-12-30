@@ -232,4 +232,32 @@ export interface CommonSlotCandidate {
   unavailableNames: string[];
 }
 
+// =============================================================================
+// Personal Weekly Planner ("Mon Planning") — local-only versioned state
+// =============================================================================
+
+export type PlannerCategory = 'project' | 'class' | 'study' | 'event' | 'break';
+
+export interface PlannerBlock {
+  id: string;
+  title: string;
+  date: string; // Local YYYY-MM-DD (never UTC shifted)
+  startMin: number; // Minutes since midnight, multiple of 30 (e.g. 450 = 07:30)
+  endMin: number; // Multiple of 30, strictly > startMin
+  category: PlannerCategory;
+  location?: string;
+  notes?: string;
+  done: boolean;
+  createdAt: string;
+  sourceMeetingCode?: string; // Optional dedupe key for Groupe -> Mon Planning bridge
+}
+
+export interface PlannerGoal {
+  id: string;
+  weekStart: string; // Local YYYY-MM-DD (Monday)
+  title: string;
+  category: PlannerCategory;
+  done: boolean;
+}
+
 export type SyncMode = 'local' | 'cloud-signed-out' | 'cloud-syncing' | 'cloud-synced' | 'cloud-error';

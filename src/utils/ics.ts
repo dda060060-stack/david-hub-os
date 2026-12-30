@@ -1,4 +1,4 @@
-import { MeetingType } from '../types';
+import { MeetingType, PlannerBlock } from '../types';
 
 export interface MeetingIcsParams {
   title: string;
@@ -12,6 +12,8 @@ export interface MeetingIcsParams {
   participantsCount: number;
   totalParticipants: number;
 }
+
+export type ReminderPreset = '30_10' | '10' | '30' | '60' | 'none';
 
 function escapeIcsText(raw: string): string {
   return raw
@@ -35,6 +37,13 @@ function formatFloatingLocal(date: Date, hourFloat: number): string {
   return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}T${pad2(hh)}${pad2(mm)}00`;
 }
 
+function formatIsoDateMinutes(dateIso: string, minutes: number): string {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const hh = Math.floor(minutes / 60);
+  const mm = minutes % 60;
+  return `${y}${pad2(m)}${pad2(d)}T${pad2(hh)}${pad2(mm)}00`;
+}
+
 function formatUtcStamp(date: Date): string {
   return `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}T${pad2(
     date.getUTCHours()
@@ -55,11 +64,34 @@ function resolveStartDate(type: MeetingType, dayIndex: number, weekStart?: strin
   return today;
 }
 
-export function getReminderAlarmTime(startHour: number, offsetMinutes = 30): string {
-  const total = Math.max(0, Math.round(startHour * 60) - offsetMinutes);
-  const hh = Math.floor(total / 60) % 24;
-  const mm = total % 60;
-  return `${pad2(hh)}:${pad2(mm)}`;
+function buildValarms(safeTitle: string, triggers: string[]): string[] {
+  const lines: string[] = [];
+  for (const trigger of triggers) {
+    lines.push(
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:Rappel : ${safeTitle}`,
+      `TRIGGER:${trigger}`,
+      'END:VALARM'
+    );
+  }
+  return lines;
+}
+
+function reminderTriggersForPreset(preset: ReminderPreset): string[] {
+  switch (preset) {
+    case '10':
+      return ['-PT10M'];
+    case '30':
+      return ['-PT30M'];
+    case '60':
+      return ['-PT60M'];
+    case 'none':
+      return [];
+    case '30_10':
+    default:
+      return ['-PT30M', '-PT10M'];
+  }
 }
 
 export function buildGoogleCalendarUrl(params: MeetingIcsParams): string {
@@ -117,22 +149,7 @@ export function buildMeetingIcs(params: MeetingIcsParams): string {
     `SUMMARY:${safeTitle}`,
     `DESCRIPTION:${escapeIcsText(descriptionLines.join('\n'))}`,
     `URL:${params.url}`,
-    // 3 reminders: -30 min, -10 min, and 0 min (exact start time)
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:Rappel (dans 30 min) : ${safeTitle}`,
-    'TRIGGER:-PT30M',
-    'END:VALARM',
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:Rappel (dans 10 min) : ${safeTitle}`,
-    'TRIGGER:-PT10M',
-    'END:VALARM',
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:C’est l’heure : ${safeTitle}`,
-    'TRIGGER:PT0M',
-    'END:VALARM',
+    ...buildValarms(safeTitle, ['-PT30M', '-PT10M', 'PT0M']),
     'END:VEVENT',
     'END:VCALENDAR',
   ];
@@ -140,15 +157,97 @@ export function buildMeetingIcs(params: MeetingIcsParams): string {
   return `${lines.join('\r\n')}\r\n`;
 }
 
-export function downloadMeetingIcs(params: MeetingIcsParams): void {
-  const icsContent = buildMeetingIcs(params);
-  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+function triggerDownload(content: string, filename: string): void {
+  const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
   const objectUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = objectUrl;
-  a.download = `rencontre-${params.code.toLowerCase()}.ics`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(objectUrl);
+}
+
+export function downloadMeetingIcs(params: MeetingIcsParams): void {
+  triggerDownload(buildMeetingIcs(params), `rencontre-${params.code.toLowerCase()}.ics`);
+}
+
+export function buildPlannerBlockGoogleUrl(block: PlannerBlock): string {
+  const dtStart = formatIsoDateMinutes(block.date, block.startMin);
+  const dtEnd = formatIsoDateMinutes(block.date, block.endMin);
+  const details = [block.notes?.trim() ?? ''].filter(Boolean).join('\n');
+
+  const query = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: block.title,
+    dates: `${dtStart}/${dtEnd}`,
+    ctz: 'Africa/Ouagadougou',
+  });
+  if (block.location?.trim()) query.set('location', block.location.trim());
+  if (details) query.set('details', details);
+  return `https://calendar.google.com/calendar/render?${query.toString()}`;
+}
+
+export function buildPlannerBlocksIcs(
+  blocks: PlannerBlock[],
+  reminderPreset: ReminderPreset = '30_10'
+): string {
+  const dtStamp = formatUtcStamp(new Date());
+  const triggers = reminderTriggersForPreset(reminderPreset);
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Hub TechGenie//Mon Planning//FR',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-TIMEZONE:Africa/Ouagadougou',
+  ];
+
+  for (const block of blocks) {
+    const safeTitle = escapeIcsText(block.title);
+    const dtStart = formatIsoDateMinutes(block.date, block.startMin);
+    const dtEnd = formatIsoDateMinutes(block.date, block.endMin);
+
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:planner-${block.id}@david-hub-os.vercel.app`,
+      `DTSTAMP:${dtStamp}`,
+      `DTSTART;TZID=Africa/Ouagadougou:${dtStart}`,
+      `DTEND;TZID=Africa/Ouagadougou:${dtEnd}`,
+      `SUMMARY:${safeTitle}`
+    );
+    if (block.location?.trim()) {
+      lines.push(`LOCATION:${escapeIcsText(block.location.trim())}`);
+    }
+    if (block.notes?.trim()) {
+      lines.push(`DESCRIPTION:${escapeIcsText(block.notes.trim())}`);
+    }
+    lines.push(...buildValarms(safeTitle, triggers), 'END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function downloadWeeklyPlannerIcs(
+  blocks: PlannerBlock[],
+  weekStartIso: string,
+  reminderPreset: ReminderPreset = '30_10'
+): void {
+  triggerDownload(
+    buildPlannerBlocksIcs(blocks, reminderPreset),
+    `mon-planning-${weekStartIso}.ics`
+  );
+}
+
+export function downloadPlannerBlockIcs(
+  block: PlannerBlock,
+  reminderPreset: ReminderPreset = '30_10'
+): void {
+  triggerDownload(
+    buildPlannerBlocksIcs([block], reminderPreset),
+    `bloc-${block.date}.ics`
+  );
 }

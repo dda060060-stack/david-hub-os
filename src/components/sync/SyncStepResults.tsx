@@ -28,6 +28,7 @@ import {
 import { SyncCalendarGrid } from './SyncCalendarGrid';
 import { SyncPlanningView } from './SyncPlanningView';
 import { MODE_LABELS, MergedBlock } from './types';
+import { addMeetingSlotToPersonalPlanning } from './personalPlannerStorage';
 
 interface SyncStepResultsProps {
   meeting: Meeting;
@@ -77,6 +78,7 @@ export const SyncStepResults: React.FC<SyncStepResultsProps> = ({
   const [showAlgoInfo, setShowAlgoInfo] = useState(false);
   const [showEvening, setShowEvening] = useState(false);
   const [previewDuration, setPreviewDuration] = useState<number | null>(null);
+  const [plannerAddedNotice, setPlannerAddedNotice] = useState<string | null>(null);
 
   const effectiveDuration = previewDuration ?? meeting.durationHours;
   const displayedTopSlots = useMemo(() => {
@@ -283,38 +285,63 @@ export const SyncStepResults: React.FC<SyncStepResultsProps> = ({
                     )}
                   </div>
 
-                  {canManageRoom && previewDuration === null && isIntegerValidatable && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onValidateSlot(
-                          isThisValidated
-                            ? null
-                            : {
-                                dayIndex: slot.dayIndex,
-                                startHour: slot.startHour,
-                                durationHours: slot.durationHours as 1 | 2 | 3,
-                              }
-                        )
-                      }
-                      className={
-                        isThisValidated
-                          ? 'inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#141416] py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-black'
-                          : 'hub-btn-blue w-full py-1.5 text-xs'
-                      }
-                    >
-                      {isThisValidated ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          Validé
-                        </>
-                      ) : (
-                        <>
-                          <CalendarCheck2 className="h-3.5 w-3.5" />
-                          Valider
-                        </>
+                  {previewDuration === null && isIntegerValidatable && (canManageRoom || isThisValidated) && (
+                    <div className="flex flex-col gap-1.5">
+                      {canManageRoom && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onValidateSlot(
+                              isThisValidated
+                                ? null
+                                : {
+                                    dayIndex: slot.dayIndex,
+                                    startHour: slot.startHour,
+                                    durationHours: slot.durationHours as 1 | 2 | 3,
+                                  }
+                            )
+                          }
+                          className={
+                            isThisValidated
+                              ? 'inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#141416] py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-white dark:text-black'
+                              : 'hub-btn-blue w-full py-1.5 text-xs'
+                          }
+                        >
+                          {isThisValidated ? (
+                            <>
+                              <Check className="h-3.5 w-3.5" />
+                              Validé
+                            </>
+                          ) : (
+                            <>
+                              <CalendarCheck2 className="h-3.5 w-3.5" />
+                              Valider
+                            </>
+                          )}
+                        </button>
                       )}
-                    </button>
+                      {isThisValidated && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const res = addMeetingSlotToPersonalPlanning(meeting, {
+                              dayIndex: slot.dayIndex,
+                              startHour: slot.startHour,
+                              durationHours: slot.durationHours,
+                            });
+                            setPlannerAddedNotice(
+                              res.alreadyExists
+                                ? 'Déjà présent dans Mon Planning'
+                                : 'Ajouté à Mon Planning'
+                            );
+                            window.setTimeout(() => setPlannerAddedNotice(null), 2400);
+                          }}
+                          className="hub-btn-secondary w-full py-1.5 text-xs"
+                        >
+                          + Mon Planning
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -488,6 +515,12 @@ export const SyncStepResults: React.FC<SyncStepResultsProps> = ({
           </div>
         )}
       </section>
+
+      {plannerAddedNotice && (
+        <div className="fixed bottom-6 left-1/2 z-[110] -translate-x-1/2 rounded-full border border-line-strong bg-surface px-4 py-2 text-xs font-medium text-fg-strong shadow-lg animate-appear">
+          {plannerAddedNotice}
+        </div>
+      )}
 
       {/* Bottom Step Navigation */}
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">

@@ -31,6 +31,8 @@ import { SyncStepPersonal } from './sync/SyncStepPersonal';
 import { SyncStepResults } from './sync/SyncStepResults';
 import { SyncStepShare } from './sync/SyncStepShare';
 import { SyncImportModal } from './sync/SyncImportModal';
+import { PersonalPlanner } from './sync/PersonalPlanner';
+import { PLANIFICATION_MODE_STORAGE_KEY } from './sync/personalPlannerStorage';
 import { DetectedBusySlot, SyncStep, mergeCommonDayRuns } from './sync/types';
 
 interface SyncModuleProps {
@@ -87,6 +89,26 @@ async function compressScheduleImage(
 export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomCodeChange }) => {
   const { user, isCloudAvailable, setAuthModalOpen } = useHub();
   const isAdmin = user?.email === ADMIN_EMAIL;
+
+  // Top-level mode switch: Groupe | Mon Planning (persisted in localStorage)
+  const [plannerMode, setPlannerMode] = useState<'group' | 'personal'>(() => {
+    if (initialRoomCode) return 'group';
+    try {
+      const saved = localStorage.getItem(PLANIFICATION_MODE_STORAGE_KEY);
+      return saved === 'personal' ? 'personal' : 'group';
+    } catch {
+      return 'group';
+    }
+  });
+
+  const handleModeChange = (next: 'group' | 'personal') => {
+    setPlannerMode(next);
+    try {
+      localStorage.setItem(PLANIFICATION_MODE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   // Room selection state
   const [activeCode, setActiveCode] = useState<string | null>(() =>
@@ -610,20 +632,74 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     selectRoom(null);
   };
 
+  const modeToggleBar = (
+    <div className="mx-auto mb-4 flex max-w-[1040px] items-center justify-center sm:justify-start">
+      <div
+        role="tablist"
+        aria-label="Mode de planification"
+        className="inline-flex rounded-full border border-line bg-surface p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={plannerMode === 'group'}
+          onClick={() => handleModeChange('group')}
+          className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            plannerMode === 'group'
+              ? 'bg-brand-blue text-white'
+              : 'text-fg-muted hover:text-fg-strong'
+          }`}
+        >
+          Groupe
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={plannerMode === 'personal'}
+          onClick={() => handleModeChange('personal')}
+          className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            plannerMode === 'personal'
+              ? 'bg-brand-blue text-white'
+              : 'text-fg-muted hover:text-fg-strong'
+          }`}
+        >
+          Mon Planning
+        </button>
+      </div>
+    </div>
+  );
+
+  // =========================================================================
+  // VIEW: Personal Weekly Planner ("Mon Planning")
+  // =========================================================================
+  if (plannerMode === 'personal') {
+    return (
+      <div>
+        {modeToggleBar}
+        <div className="mx-auto max-w-[1040px]">
+          <PersonalPlanner />
+        </div>
+      </div>
+    );
+  }
+
   // =========================================================================
   // VIEW: Home (no active room)
   // =========================================================================
   if (!activeCode) {
     return (
-      <SyncHome
-        user={user}
-        isAdmin={isAdmin}
-        isCloudAvailable={isCloudAvailable}
-        myRooms={myRooms}
-        roomsLoading={roomsLoading}
-        onSelectRoom={selectRoom}
-        onOpenAuth={() => setAuthModalOpen(true)}
-      />
+      <div>
+        {modeToggleBar}
+        <SyncHome
+          user={user}
+          isAdmin={isAdmin}
+          isCloudAvailable={isCloudAvailable}
+          myRooms={myRooms}
+          roomsLoading={roomsLoading}
+          onSelectRoom={selectRoom}
+          onOpenAuth={() => setAuthModalOpen(true)}
+        />
+      </div>
     );
   }
 
@@ -669,7 +745,9 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   ];
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-5">
+    <div>
+      {modeToggleBar}
+      <div className="mx-auto max-w-[1040px] space-y-5">
       {/* Compact Room Header */}
       <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1.5">
@@ -843,6 +921,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
           </button>
         </div>
       </Modal>
+      </div>
     </div>
   );
 };

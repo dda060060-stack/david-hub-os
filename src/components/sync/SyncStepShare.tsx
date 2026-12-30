@@ -16,11 +16,7 @@ import {
   formatHourRange,
   getMeetingShareUrl,
 } from '../../services/sync';
-import {
-  buildGoogleCalendarUrl,
-  downloadMeetingIcs,
-  getReminderAlarmTime,
-} from '../../utils/ics';
+import { buildGoogleCalendarUrl, downloadMeetingIcs } from '../../utils/ics';
 
 interface SyncStepShareProps {
   meeting: Meeting;
@@ -39,7 +35,7 @@ export const SyncStepShare: React.FC<SyncStepShareProps> = ({
   isValidated,
   onBackToResults,
 }) => {
-  const [copied, setCopied] = useState<'link' | 'text' | 'alarm' | null>(null);
+  const [copied, setCopied] = useState<'link' | 'text' | null>(null);
 
   const shareUrl = getMeetingShareUrl(meeting.code);
   const recapText = buildWhatsappRecap(
@@ -67,9 +63,8 @@ export const SyncStepShare: React.FC<SyncStepShareProps> = ({
     : null;
 
   const googleCalendarUrl = calendarParams ? buildGoogleCalendarUrl(calendarParams) : null;
-  const alarmTime30 = targetSlot ? getReminderAlarmTime(targetSlot.startHour, 30) : null;
 
-  const copyToClipboard = async (text: string, type: 'link' | 'text' | 'alarm') => {
+  const copyToClipboard = async (text: string, type: 'link' | 'text') => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -184,26 +179,6 @@ export const SyncStepShare: React.FC<SyncStepShareProps> = ({
             {copied === 'text' ? 'Copié !' : 'Copier le texte récap'}
           </button>
         </div>
-
-        {/* Honest alarm reminder tip */}
-        {alarmTime30 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-deep px-3.5 py-2.5 text-[11px] leading-relaxed text-fg-muted">
-            <p className="min-w-0 flex-1">
-              Pour un réveil sonore fort, pensez à activer une alarme dans l’application Horloge de
-              votre téléphone (ex. 30 min avant :{' '}
-              <span className="font-mono font-semibold text-fg-strong">{alarmTime30}</span>) — un
-              navigateur web ne peut pas régler l’horloge du téléphone automatiquement.
-            </p>
-            <button
-              type="button"
-              onClick={() => copyToClipboard(alarmTime30, 'alarm')}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 font-mono text-[10px] font-medium text-fg-strong transition-colors hover:border-line-strong"
-            >
-              {copied === 'alarm' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-              {copied === 'alarm' ? 'Copiée' : 'Copier l’heure'}
-            </button>
-          </div>
-        )}
       </section>
 
       {/* Discreet WhatsApp Preview */}
