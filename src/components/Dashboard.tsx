@@ -6,6 +6,9 @@ import {
   Cpu,
   FolderOpen,
   Megaphone,
+  Pause,
+  Play,
+  SkipForward,
 } from 'lucide-react';
 import { Announcement, TabId } from '../types';
 import { formatLongDate } from '../utils/date';
@@ -208,17 +211,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
 
         {/* Official Hub TechGenie Animated HTML/SVG Hero Banner with 4 Cinematic Scenes */}
-        <div
-          onPointerMove={handleHeroPointerMove}
-          onPointerLeave={() => {
-            resetHeroParallax();
-            setHeroHovered(false);
-          }}
-          onPointerEnter={(e) => {
-            if (e.pointerType === 'mouse') setHeroHovered(true);
-          }}
-          className="hero-stagger-4 hero-banner-bg relative flex min-h-[210px] w-full items-center overflow-hidden rounded-2xl border border-line px-6 py-8 sm:min-h-[250px] sm:px-10 lg:max-h-[290px] lg:px-14"
-        >
+        <div className="hero-stagger-4 w-full space-y-2.5">
+          <div
+            onPointerMove={handleHeroPointerMove}
+            onPointerLeave={() => {
+              resetHeroParallax();
+              setHeroHovered(false);
+            }}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') setHeroHovered(true);
+            }}
+            className="hero-banner-bg relative flex aspect-[16/9] w-full items-center overflow-hidden rounded-2xl border border-line px-4 py-4 sm:aspect-auto sm:min-h-[250px] sm:px-10 sm:py-8 lg:max-h-[290px] lg:px-14"
+          >
           {/* z-0: Cinematic engineering scenes stack (Ken Burns + cross-fade) */}
           <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
             {activeScenes.map((scene, idx) => {
@@ -305,11 +309,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <div className="h-full w-1/3 bg-[#F97316]" />
           </div>
 
-          {/* z-30: Foreground brand lockup (unchanged) */}
-          <div className="relative z-30 flex w-full flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left">
+          {/* z-30: Foreground brand lockup (compact horizontal on mobile) */}
+          <div className="relative z-30 flex w-full flex-col items-center gap-2.5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left">
             <BrandLogoAnimated
               variant="color"
-              className="h-24 w-24 shrink-0 sm:h-28 sm:w-28 lg:h-32 lg:w-32"
+              className="h-14 w-14 shrink-0 sm:h-28 sm:w-28 lg:h-32 lg:w-32"
               alt="Logo officiel Hub TechGenie"
             />
 
@@ -321,61 +325,80 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </div>
 
             {/* Staggered typography lockup */}
-            <div className="min-w-0">
-              <div className="font-display flex flex-wrap items-baseline justify-center text-[clamp(2rem,4.5vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em] sm:justify-start">
+            <div className="min-w-0 max-w-full">
+              <div className="font-display flex flex-wrap items-baseline justify-center text-[clamp(1.65rem,4.5vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em] sm:justify-start">
                 <span className="hero-word-1 hero-title-shimmer">Hub</span>
                 <span className="hero-word-2 ml-[0.22em] text-[#0EA5E9]">Tech</span>
                 <span className="hero-word-3 hero-title-shimmer">Genie</span>
               </div>
 
               {/* Dual accent bars */}
-              <div className="mt-3 flex items-center justify-center gap-2 sm:justify-start">
+              <div className="mt-2 flex items-center justify-center gap-2 sm:mt-3 sm:justify-start">
                 <span className="hero-dash-orange h-[3px] w-14 rounded-full bg-[#F97316]" />
                 <span className="hero-dash-blue h-[3px] w-8 rounded-full bg-[#0EA5E9]" />
               </div>
 
-              <p className="hero-sub-1 mt-3 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-white/90 sm:text-xs">
+              <p className="hero-sub-1 mt-2 font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-white/90 sm:mt-3 sm:text-xs sm:tracking-[0.2em]">
                 Électronique • Robotique • Automatisme • Électricité
               </p>
-              <p className="hero-sub-2 mt-1.5 text-xs text-white/60 sm:text-sm">
+              <p className="hero-sub-2 mt-1 hidden text-xs text-white/60 sm:mt-1.5 sm:block sm:text-sm">
                 Ingénierie, Prototypage &amp; Systèmes Intelligents
               </p>
             </div>
           </div>
+          </div>
 
-          {/* z-30: Discreet bottom-right scene indicator + clickable progress segments */}
+          {/* External pagination & controls BELOW the banner (never overlaps text) */}
           {currentScene && (
-            <div className="absolute bottom-3 right-4 z-30 flex items-center gap-2.5 sm:bottom-4 sm:right-6">
-              <span className="hidden font-mono text-[11px] text-white/80 sm:inline">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <span className="truncate font-mono text-[11px] text-fg-subtle">
                 {currentScene.label}
               </span>
-              <div className="flex items-center gap-1.5" role="tablist" aria-label="Scènes de la bannière">
-                {activeScenes.map((scene, idx) => {
-                  const isActive = idx === safeSceneIndex;
-                  return (
-                    <button
-                      key={scene.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-label={`Afficher la scène ${scene.label}`}
-                      onClick={() => setSceneIndex(idx)}
-                      className={`relative h-[3px] overflow-hidden rounded-full bg-white/25 transition-all duration-300 ${
-                        isActive ? 'w-8' : 'w-4 hover:bg-white/45'
-                      }`}
-                    >
-                      {isActive && (
-                        <span
-                          key={`${scene.id}-${safeSceneIndex}`}
-                          className="hero-segment-fill absolute inset-0 rounded-full bg-[#38bdf8]"
-                          style={{
-                            animationPlayState: heroHovered || !tabVisible ? 'paused' : 'running',
-                          }}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="flex items-center gap-1.5" role="tablist" aria-label="Scènes de la bannière">
+                  {activeScenes.map((scene, idx) => {
+                    const isActive = idx === safeSceneIndex;
+                    return (
+                      <button
+                        key={scene.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={`Afficher la scène ${scene.label}`}
+                        onClick={() => setSceneIndex(idx)}
+                        className={`relative h-[4px] overflow-hidden rounded-full bg-fg/20 transition-all duration-300 ${
+                          isActive ? 'w-8' : 'w-4 hover:bg-fg/40'
+                        }`}
+                      >
+                        {isActive && (
+                          <span
+                            key={`${scene.id}-${safeSceneIndex}`}
+                            className="hero-segment-fill absolute inset-0 rounded-full bg-brand-blue"
+                            style={{
+                              animationPlayState: heroHovered || !tabVisible ? 'paused' : 'running',
+                            }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHeroHovered((p) => !p)}
+                  aria-label={heroHovered ? 'Reprendre le carrousel' : 'Mettre en pause le carrousel'}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong"
+                >
+                  {heroHovered ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSceneIndex((i) => (i + 1) % activeScenes.length)}
+                  aria-label="Scène suivante"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong"
+                >
+                  <SkipForward className="h-3 w-3" />
+                </button>
               </div>
             </div>
           )}

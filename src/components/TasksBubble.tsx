@@ -51,7 +51,7 @@ export const TasksBubble: React.FC<TasksBubbleProps> = ({ onNavigate }) => {
       : `${ongoingCount} en cours · ${completedCount} réalisé${completedCount > 1 ? 's' : ''}`;
 
   return (
-    <>
+    <div className="hidden md:block">
       {/* Backdrop when popup is open */}
       {open && (
         <div
@@ -185,6 +185,6 @@ export const TasksBubble: React.FC<TasksBubbleProps> = ({ onNavigate }) => {
           </span>
         )}
       </button>
-    </>
+    </div>
   );
 };

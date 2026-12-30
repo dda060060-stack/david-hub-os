@@ -241,6 +241,27 @@ button:hover .theme-icon-spin {
   animation: heroRise 0.8s var(--ease-out) 0.32s both;
 }
 
+/* Lighter, blur-free entrance animations on mobile (< md) */
+@media (max-width: 767px) {
+  .reveal.reveal-pending {
+    filter: none;
+    transform: translateY(10px);
+  }
+  .reveal.is-visible {
+    filter: none;
+  }
+  @keyframes heroRise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
 /* Footer monochrome PCB circuit pulses (pure CSS stroke-dashoffset) */
 @keyframes circuitDash {
   from {

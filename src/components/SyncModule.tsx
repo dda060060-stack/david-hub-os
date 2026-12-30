@@ -650,7 +650,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
         <button
           type="button"
           onClick={() => setAddBlockTrigger((n) => n + 1)}
-          className="hub-btn-blue shrink-0 self-start rounded-full px-5 py-2.5 text-sm md:self-auto"
+          className="hub-btn-blue w-full shrink-0 justify-center rounded-full px-5 py-2.5 text-sm sm:w-auto sm:self-start md:self-auto"
         >
           <Plus className="h-4 w-4" />
           Ajouter un bloc
@@ -659,7 +659,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
         <button
           type="button"
           onClick={() => setCreateRoomTrigger((n) => n + 1)}
-          className="hub-btn-blue shrink-0 self-start rounded-full px-5 py-2.5 text-sm md:self-auto"
+          className="hub-btn-blue w-full shrink-0 justify-center rounded-full px-5 py-2.5 text-sm sm:w-auto sm:self-start md:self-auto"
         >
           <Plus className="h-4 w-4" />
           Créer une salle
@@ -673,7 +673,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       <div
         role="tablist"
         aria-label="Mode de planning"
-        className="inline-flex rounded-full border border-line bg-surface p-1"
+        className="grid w-full grid-cols-2 rounded-full border border-line bg-surface p-1 sm:inline-flex sm:w-auto"
       >
         <button
           type="button"

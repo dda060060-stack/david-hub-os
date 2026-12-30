@@ -3,11 +3,13 @@ import {
   Box,
   Download,
   Grid,
+  Menu,
   Moon,
   RotateCcw,
   Search,
   Sun,
   User,
+  X,
 } from 'lucide-react';
 import { TabId } from '../types';
 import { useHub } from '../context/HubContext';
@@ -89,6 +91,24 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Lock document scroll while mobile navigation drawer is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [mobileMenuOpen]);
+
+  // Close mobile menu when switching route/tab
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [activeTab]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -301,83 +321,79 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
               )}
             </button>
 
-            {/* Mobile Hamburger (exact Koda 2-bar toggle) */}
+            {/* Mobile Menu Toggle (clean Menu <-> X swap, no intermediate chevron) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-controls="menu-mobile"
-              aria-label="Menu"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-fg transition-colors hover:border-line-strong lg:hidden"
+              aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-fg hover:border-line-strong lg:hidden"
             >
-              <span className="relative h-3 w-4">
-                <span
-                  className={`absolute left-0 h-px w-4 bg-current transition-transform duration-200 ${
-                    mobileMenuOpen ? 'top-1.5 rotate-45' : 'top-0.5'
-                  }`}
-                />
-                <span
-                  className={`absolute left-0 h-px w-4 bg-current transition-transform duration-200 ${
-                    mobileMenuOpen ? 'top-1.5 -rotate-45' : 'top-2.5'
-                  }`}
-                />
-              </span>
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Drawer */}
+        {/* Mobile Drawer + Scrim Backdrop */}
         {mobileMenuOpen && (
-          <nav
-            id="menu-mobile"
-            aria-label="Navigation mobile"
-            className="border-t border-line bg-ink/95 px-4 py-4 backdrop-blur-xl lg:hidden"
-          >
-            <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => {
-                const active = activeTab === item.id;
-                return (
+          <>
+            <div
+              className="fixed inset-x-0 bottom-0 top-[var(--header-h)] z-40 bg-black/60 backdrop-blur-[2px] lg:hidden"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+            />
+            <nav
+              id="menu-mobile"
+              aria-label="Navigation mobile"
+              className="relative z-50 border-t border-line bg-ink px-4 py-4 shadow-2xl lg:hidden"
+            >
+              <div className="flex flex-col gap-1">
+                {NAV_ITEMS.map((item) => {
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(item.id)}
+                      className={`rounded-full px-4 py-2.5 text-left text-sm ${
+                        active
+                          ? 'bg-fg/10 font-medium text-fg-strong'
+                          : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg-strong'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => navigate(item.id)}
-                    className={`rounded-full px-4 py-2.5 text-left text-sm transition-colors ${
-                      active
-                        ? 'bg-fg/10 font-medium text-fg-strong'
-                        : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg-strong'
-                    }`}
+                    onClick={toggleTheme}
+                    className="hub-btn-secondary flex-1 py-2 text-xs"
                   >
-                    {item.label}
+                    {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                    {theme === 'dark' ? 'Clair' : 'Sombre'}
                   </button>
-                );
-              })}
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="hub-btn-secondary flex-1 py-2 text-xs"
-                >
-                  {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-                  {theme === 'dark' ? 'Clair' : 'Sombre'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setAuthModalOpen(true);
-                  }}
-                  className="hub-btn-secondary flex-1 py-2 text-xs"
-                >
-                  {user ? (
-                    <GoogleGIcon className="h-3.5 w-3.5 shrink-0" />
-                  ) : (
-                    <User className="h-3.5 w-3.5" />
-                  )}
-                  {statusText}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setAuthModalOpen(true);
+                    }}
+                    className="hub-btn-secondary flex-1 py-2 text-xs"
+                  >
+                    {user ? (
+                      <GoogleGIcon className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <User className="h-3.5 w-3.5" />
+                    )}
+                    {statusText}
+                  </button>
+                </div>
               </div>
-            </div>
-          </nav>
+            </nav>
+          </>
         )}
       </header>
 
@@ -387,8 +403,8 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
       </main>
 
       {/* Koda-inspired Technical Footer */}
-      <footer className="relative z-10 mt-16 border-t border-line bg-ink/80 backdrop-blur-md">
-        <div className="shell grid gap-10 py-14 md:grid-cols-12">
+      <footer className="relative z-10 mt-8 border-t border-line bg-ink/80 backdrop-blur-md sm:mt-16">
+        <div className="shell grid gap-6 py-8 md:grid-cols-12 md:gap-10 md:py-14">
           <div className="space-y-4 md:col-span-5">
             <div className="flex items-center gap-3">
               {theme === 'light' ? (
@@ -497,20 +513,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                 </li>
                 <li>
                   <a
-                    href="/confidentialite"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      window.history.pushState({}, '', '/confidentialite');
-                      window.dispatchEvent(new PopStateEvent('popstate'));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-fg-muted transition-colors hover:text-fg-strong"
-                  >
-                    Politique de confidentialité
-                  </a>
-                </li>
-                <li>
-                  <a
                     href={buildWhatsAppUrl('Bonjour Hub TechGenie, j’ai une question.')}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -540,22 +542,13 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                 </li>
               ))}
             </ul>
-            <div className="mt-5 border-t border-line pt-4">
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="text-xs text-fg-muted transition-colors hover:text-fg-strong"
-              >
-                Mon compte
-              </button>
-            </div>
           </div>
         </div>
 
         {/* Animated Monochrome PCB Circuit Medallion (kodafrance.com signature) */}
         <FooterCircuit />
 
-        <div className="shell flex flex-col gap-2 border-t border-line py-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
+        <div className="shell flex flex-col gap-2 border-t border-line py-4 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between sm:py-6">
           <p className="font-mono">Hub TechGenie · Projet Génie Électrique</p>
           <div className="flex flex-wrap items-center gap-4">
             <a

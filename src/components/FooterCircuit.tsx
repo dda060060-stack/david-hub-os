@@ -13,9 +13,9 @@ import { RevealOnScroll } from './RevealOnScroll';
  */
 export const FooterCircuit: React.FC = () => {
   return (
-    <div className="relative flex w-full flex-col items-center justify-center overflow-hidden py-8 sm:py-10">
+    <div className="relative flex w-full flex-col items-center justify-center overflow-hidden py-4 sm:py-10">
       {/* PCB traces + bare central logo */}
-      <div className="relative flex h-44 w-full items-center justify-center sm:h-52">
+      <div className="relative flex h-32 w-full items-center justify-center sm:h-52">
         <svg
           viewBox="0 0 1200 280"
           fill="none"

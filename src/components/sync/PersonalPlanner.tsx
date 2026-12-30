@@ -460,12 +460,12 @@ export const PersonalPlanner: React.FC<PersonalPlannerProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <select
               value={reminderPreset}
               onChange={(e) => setReminderPreset(e.target.value as ReminderPreset)}
               aria-label="Rappel par défaut"
-              className="rounded-full border border-line bg-surface-deep px-2.5 py-1 font-mono text-[10px] text-fg-muted outline-none"
+              className="w-full rounded-full border border-line bg-surface-deep px-3 py-1.5 font-mono text-[11px] text-fg-muted outline-none sm:w-auto sm:px-2.5 sm:py-1 sm:text-[10px]"
             >
               <option value="30_10">Rappel 30 min + 10 min</option>
               <option value="30">Rappel 30 min</option>
@@ -477,9 +477,9 @@ export const PersonalPlanner: React.FC<PersonalPlannerProps> = ({
               type="button"
               disabled={weekBlocks.length === 0}
               onClick={() => downloadWeeklyPlannerIcs(weekBlocks, weekStart, reminderPreset)}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-deep px-3 py-1 text-[11px] font-medium text-fg-strong transition-colors hover:border-line-strong disabled:opacity-45"
+              className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface-deep px-3 py-1.5 text-[11px] font-medium text-fg-strong transition-colors hover:border-line-strong disabled:opacity-45 sm:w-auto sm:py-1"
             >
-              <CalendarPlus className="h-3 w-3" />
+              <CalendarPlus className="h-3 w-3 shrink-0" />
               Exporter la semaine (.ics)
             </button>
           </div>
@@ -507,11 +507,11 @@ export const PersonalPlanner: React.FC<PersonalPlannerProps> = ({
         <div className="hub-card space-y-2.5 p-3 sm:p-4">
           {/* Range toggles + Category legend */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
               {PLANNER_CATEGORIES.map((c) => (
                 <span
                   key={c.id}
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${c.chipClass}`}
+                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${c.chipClass}`}
                 >
                   {c.label}
                 </span>
@@ -547,7 +547,8 @@ export const PersonalPlanner: React.FC<PersonalPlannerProps> = ({
           {weekBlocks.length === 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-line-strong bg-surface-deep/50 px-4 py-3">
               <p className="text-xs text-fg-muted">
-                Votre planning de la semaine est vide — cliquez sur une case ou sur{' '}
+                Votre planning de la semaine est vide — appuyez sur{' '}
+                <span className="hidden sm:inline">une case ou sur </span>
                 <strong className="font-semibold text-fg-strong">+ Ajouter un bloc</strong> pour
                 planifier vos cours, révisions ou projets.
               </p>
@@ -813,7 +814,7 @@ export const PersonalPlanner: React.FC<PersonalPlannerProps> = ({
               <select
                 value={goalCategory}
                 onChange={(e) => setGoalCategory(e.target.value as PlannerCategory)}
-                className="hub-select h-8 flex-1 py-1 text-[11px]"
+                className="hub-select h-8 min-w-0 flex-1 py-1 text-[11px]"
                 aria-label="Catégorie d’objectif"
               >
                 {PLANNER_CATEGORIES.map((c) => (
@@ -822,7 +823,7 @@ export const PersonalPlanner: React.FC<PersonalPlannerProps> = ({
                   </option>
                 ))}
               </select>
-              <button type="submit" className="hub-btn-blue h-8 px-3 text-xs">
+              <button type="submit" className="hub-btn-blue h-8 shrink-0 px-3 text-xs">
                 Ajouter
               </button>
             </div>
