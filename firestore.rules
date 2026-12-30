@@ -47,6 +47,12 @@ rules_version = '2';
 //   - fileUrl: string (required, starts with "https://", max 1000 chars)
 //   - thumbnailUrl: string (optional, "", "https://..." <= 1000 chars, or base64 image data URL <= 350000 chars)
 //   - tags: list (optional, max 10 items)
+//   - status: string (optional, one of ["draft", "published"]) - publication status
+//   - subType: string (optional, 0..64 chars) - resource subtype
+//   - driveFileId: string (optional, 0..128 chars) - Google Drive file ID
+//   - previewUrl: string (optional, "" or starts with "https://", max 1000 chars) - preview URL
+//   - mimeType: string (optional, 0..128 chars) - MIME type
+//   - sizeBytes: int | number (optional, 0..10000000000) - file size in bytes (max 10 GB)
 //   - createdAt: timestamp | string (required, immutable on update, ISO 8601 if string)
 //   - updatedAt: timestamp | string (optional, ISO 8601 if string)
 //
@@ -257,6 +263,12 @@ service cloud.firestore {
           'fileUrl',
           'thumbnailUrl',
           'tags',
+          'status',
+          'subType',
+          'driveFileId',
+          'previewUrl',
+          'mimeType',
+          'sizeBytes',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -281,6 +293,20 @@ service cloud.firestore {
         (!('tags' in doc) || (
           doc.tags is list &&
           doc.tags.size() <= 10
+        )) &&
+        (!('status' in doc) || (doc.status is string && doc.status in ['draft', 'published'])) &&
+        (!('subType' in doc) || (doc.subType is string && doc.subType.size() <= 64)) &&
+        (!('driveFileId' in doc) || (doc.driveFileId is string && doc.driveFileId.size() <= 128)) &&
+        (!('previewUrl' in doc) || (
+          doc.previewUrl is string &&
+          doc.previewUrl.size() <= 1000 &&
+          (doc.previewUrl == '' || doc.previewUrl.matches('^https://.+'))
+        )) &&
+        (!('mimeType' in doc) || (doc.mimeType is string && doc.mimeType.size() <= 128)) &&
+        (!('sizeBytes' in doc) || (
+          (doc.sizeBytes is int || doc.sizeBytes is number) &&
+          doc.sizeBytes >= 0 &&
+          doc.sizeBytes <= 10000000000
         )) &&
         isValidDateValue(doc.createdAt) &&
         (!('updatedAt' in doc) || isValidDateValue(doc.updatedAt));
@@ -474,9 +500,9 @@ service cloud.firestore {
       allow delete: if isAnnouncementAdmin();
     }
 
-    // Public resources collection: readable by all visitors, writable only by owner admin
+    // Resources collection: published items readable by all visitors, drafts & writes restricted to owner admin
     match /resources/{resourceId} {
-      allow read: if true;
+      allow read: if resource.data.status == 'published' || isAnnouncementAdmin();
       allow create: if isAnnouncementAdmin()
         && isValidResource(request.resource.data);
       allow update: if isAnnouncementAdmin()

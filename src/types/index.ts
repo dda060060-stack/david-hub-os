@@ -154,6 +154,8 @@ export type ResourceCategory =
   | 'Vidéo / Tuto'
   | 'Image / Schéma';
 
+export type ResourceStatus = 'draft' | 'published';
+
 export interface ResourceItem {
   id: string;
   title: string;
@@ -162,6 +164,12 @@ export interface ResourceItem {
   fileUrl: string;
   thumbnailUrl?: string;
   tags?: string[];
+  status?: ResourceStatus;
+  subType?: string;
+  driveFileId?: string;
+  previewUrl?: string;
+  mimeType?: string;
+  sizeBytes?: number;
   createdAt?: string | { toDate: () => Date };
   updatedAt?: string | { toDate: () => Date };
 }

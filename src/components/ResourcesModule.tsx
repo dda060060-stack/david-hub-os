@@ -1,19 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
+  where,
+  addDoc,
 } from 'firebase/firestore';
 import {
   ArrowDownToLine,
   Cpu,
   Edit3,
+  Eye,
+  FileJson,
   FileText,
   Image as ImageIcon,
   Play,
@@ -23,7 +26,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ResourceCategory, ResourceItem } from '../types';
+import { ResourceCategory, ResourceItem, ResourceStatus } from '../types';
 import { db, isFirebaseConfigured } from '../services/firebase';
 import { useHub } from '../context/HubContext';
 import { Modal } from './Modal';
@@ -101,10 +104,64 @@ function toDirectDownloadUrl(raw: string): string {
   return id ? `https://drive.google.com/uc?export=download&id=${id}` : raw;
 }
 
+/** Extract createdAt timestamp in ms for client-side descending sort */
+function getCreatedAtMs(val: ResourceItem['createdAt']): number {
+  if (!val) return 0;
+  if (typeof val === 'string') {
+    const t = Date.parse(val);
+    return Number.isNaN(t) ? 0 : t;
+  }
+  if (typeof val === 'object' && typeof val.toDate === 'function') {
+    return val.toDate().getTime();
+  }
+  return 0;
+}
+
+/** Build deterministic Firestore document ID for imported Drive resources */
+function getManifestDocId(raw: { driveFileId?: string; fileUrl?: string; title?: string }): string {
+  const driveId = raw.driveFileId?.trim() || (raw.fileUrl ? getGoogleDriveId(raw.fileUrl) : null);
+  if (driveId) return `drive-${driveId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const slug = (raw.title || 'item')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 64);
+  return `import-${slug || Date.now()}`;
+}
+
+interface ManifestImportEntry {
+  docId: string;
+  title: string;
+  description: string;
+  category: ResourceCategory;
+  fileUrl: string;
+  thumbnailUrl: string;
+  tags: string[];
+  subType?: string;
+  driveFileId?: string;
+  previewUrl?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+}
+
+interface ManifestPreviewState {
+  fileName: string;
+  newEntries: ManifestImportEntry[];
+  existingCount: number;
+  invalidCount: number;
+}
+
+/** Convert Google Drive sharing links to direct preview URL */
+function toDrivePreviewUrl(item: Pick<ResourceItem, 'previewUrl' | 'driveFileId' | 'fileUrl'>): string | null {
+  if (item.previewUrl && isSafeHttpsUrl(item.previewUrl)) return item.previewUrl;
+  const id = item.driveFileId || getGoogleDriveId(item.fileUrl);
+  return id ? `https://drive.google.com/file/d/${id}/preview` : null;
+}
+
 /** Convert Google Drive sharing links to direct image view URL */
 function toDirectImageUrl(raw: string): string {
   const id = getGoogleDriveId(raw);
-  return id ? `https://drive.google.com/uc?export=view&id=${id}` : raw.trim();
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w800` : raw.trim();
 }
 
 function estimateDataUrlBytes(dataUrl: string): number {
@@ -222,6 +279,12 @@ export const ResourcesModule: React.FC = () => {
   // Video player modal state
   const [playingVideo, setPlayingVideo] = useState<{ title: string; ytId: string } | null>(null);
 
+  // Admin JSON manifest import state
+  const manifestInputRef = useRef<HTMLInputElement>(null);
+  const [importPreview, setImportPreview] = useState<ManifestPreviewState | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+
   // Admin create / edit modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ResourceItem | null>(null);
@@ -232,6 +295,7 @@ export const ResourcesModule: React.FC = () => {
   const [category, setCategory] = useState<ResourceCategory>('Cours PDF');
   const [fileUrl, setFileUrl] = useState('');
   const [tagsText, setTagsText] = useState('');
+  const [statusValue, setStatusValue] = useState<ResourceStatus>('published');
 
   // Dual-mode thumbnail state
   const [thumbMode, setThumbMode] = useState<'upload' | 'url'>('upload');
@@ -243,21 +307,26 @@ export const ResourcesModule: React.FC = () => {
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Public real-time Firestore subscription
+  // Real-time Firestore subscription (non-admin strictly filtered to published; client-side sort avoids composite index)
   useEffect(() => {
     if (!isFirebaseConfigured || !db) {
       setLoading(false);
       return;
     }
 
-    const q = query(collection(db, 'resources'), orderBy('createdAt', 'desc'));
+    const q = isAdmin
+      ? query(collection(db, 'resources'))
+      : query(collection(db, 'resources'), where('status', '==', 'published'));
+
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const rows: ResourceItem[] = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<ResourceItem, 'id'>),
-        }));
+        const rows: ResourceItem[] = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<ResourceItem, 'id'>),
+          }))
+          .sort((a, b) => getCreatedAtMs(b.createdAt) - getCreatedAtMs(a.createdAt));
         setItems(rows);
         setLoading(false);
         setError(null);
@@ -269,7 +338,7 @@ export const ResourcesModule: React.FC = () => {
     );
 
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -302,6 +371,7 @@ export const ResourcesModule: React.FC = () => {
     setCategory('Cours PDF');
     setFileUrl('');
     setTagsText('');
+    setStatusValue('published');
     setFormError(null);
     resetThumbState();
     setModalOpen(true);
@@ -314,6 +384,7 @@ export const ResourcesModule: React.FC = () => {
     setCategory(item.category);
     setFileUrl(item.fileUrl);
     setTagsText((item.tags ?? []).join(', '));
+    setStatusValue(item.status === 'draft' ? 'draft' : 'published');
     setFormError(null);
     setThumbError(null);
     setThumbInfo(null);
@@ -407,6 +478,7 @@ export const ResourcesModule: React.FC = () => {
         fileUrl: fileUrl.trim(),
         thumbnailUrl: finalThumbnail,
         tags,
+        status: statusValue,
       };
       if (editing) {
         await updateDoc(doc(db, 'resources', editing.id), {
@@ -424,6 +496,132 @@ export const ResourcesModule: React.FC = () => {
       setFormError('Impossible d’enregistrer la ressource. Vérifiez vos droits.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async (item: ResourceItem) => {
+    if (!db || !isAdmin) return;
+    const nextStatus: ResourceStatus = item.status === 'published' ? 'draft' : 'published';
+    try {
+      await updateDoc(doc(db, 'resources', item.id), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      setError('Impossible de modifier le statut de la ressource.');
+    }
+  };
+
+  const handleManifestFile = async (file: File | undefined) => {
+    if (!file || !isAdmin) return;
+    setImportMessage(null);
+    setError(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { items?: Record<string, unknown>[] } | Record<string, unknown>[];
+      const rawItems = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : null;
+      if (!rawItems) {
+        setError('Format JSON invalide : tableau attendu (ou propriété "items").');
+        return;
+      }
+
+      const existingIds = new Set(items.map((it) => it.id));
+      const newEntries: ManifestImportEntry[] = [];
+      let existingCount = 0;
+      let invalidCount = 0;
+
+      for (const raw of rawItems) {
+        const rawTitle = typeof raw.title === 'string' ? raw.title.trim() : '';
+        const rawDesc = typeof raw.description === 'string' ? raw.description.trim() : '';
+        const rawCat = typeof raw.category === 'string' ? raw.category.trim() : '';
+        const rawFileUrl = typeof raw.fileUrl === 'string' ? raw.fileUrl.trim() : typeof raw.url === 'string' ? raw.url.trim() : '';
+        const rawDriveId = typeof raw.driveFileId === 'string' ? raw.driveFileId.trim() : '';
+        const rawPreviewUrl = typeof raw.previewUrl === 'string' ? raw.previewUrl.trim() : '';
+        const rawSubType = typeof raw.subType === 'string' ? raw.subType.trim() : '';
+        const rawMime = typeof raw.mimeType === 'string' ? raw.mimeType.trim() : '';
+        const rawSize = typeof raw.sizeBytes === 'number' && Number.isFinite(raw.sizeBytes) ? raw.sizeBytes : undefined;
+        const rawTags = Array.isArray(raw.tags)
+          ? raw.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map((t) => t.trim()).slice(0, 10)
+          : [];
+
+        if (
+          !rawTitle ||
+          !rawDesc ||
+          !CATEGORIES.includes(rawCat as ResourceCategory) ||
+          !isSafeHttpsUrl(rawFileUrl)
+        ) {
+          invalidCount += 1;
+          continue;
+        }
+
+        const driveId = rawDriveId || getGoogleDriveId(rawFileUrl) || undefined;
+        const docId = getManifestDocId({ driveFileId: driveId, fileUrl: rawFileUrl, title: rawTitle });
+
+        if (existingIds.has(docId)) {
+          existingCount += 1;
+          continue;
+        }
+        existingIds.add(docId);
+
+        let thumb = typeof raw.thumbnailUrl === 'string' ? raw.thumbnailUrl.trim() : '';
+        if (!thumb && rawCat === 'Image / Schéma' && driveId) {
+          thumb = `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`;
+        }
+        if (thumb && !isSafeThumbnailValue(thumb)) {
+          thumb = '';
+        }
+
+        newEntries.push({
+          docId,
+          title: rawTitle.slice(0, 160),
+          description: rawDesc.slice(0, 2000),
+          category: rawCat as ResourceCategory,
+          fileUrl: rawFileUrl,
+          thumbnailUrl: thumb,
+          tags: rawTags,
+          ...(rawSubType ? { subType: rawSubType.slice(0, 64) } : {}),
+          ...(driveId ? { driveFileId: driveId.slice(0, 128) } : {}),
+          ...(rawPreviewUrl && isSafeHttpsUrl(rawPreviewUrl) ? { previewUrl: rawPreviewUrl } : {}),
+          ...(rawMime ? { mimeType: rawMime.slice(0, 128) } : {}),
+          ...(rawSize !== undefined && rawSize >= 0 ? { sizeBytes: Math.round(rawSize) } : {}),
+        });
+      }
+
+      setImportPreview({
+        fileName: file.name,
+        newEntries,
+        existingCount,
+        invalidCount,
+      });
+    } catch {
+      setError('Impossible de lire ce fichier JSON.');
+    }
+  };
+
+  const confirmManifestImport = async () => {
+    if (!db || !isAdmin || !importPreview || importPreview.newEntries.length === 0) return;
+    setImporting(true);
+    setError(null);
+    let created = 0;
+    try {
+      for (const entry of importPreview.newEntries) {
+        const { docId, ...fields } = entry;
+        await setDoc(doc(db, 'resources', docId), {
+          ...fields,
+          status: 'draft',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        created += 1;
+      }
+      setImportMessage(
+        `${created} ressource(s) importée(s) en brouillon (${importPreview.existingCount} déjà présente(s) ignorée(s)).`
+      );
+      setImportPreview(null);
+    } catch {
+      setError('Erreur pendant l’import JSON. Vérifiez les droits administrateur.');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -453,10 +651,30 @@ export const ResourcesModule: React.FC = () => {
           </p>
         </div>
         {isAdmin && (
-          <button type="button" onClick={openNew} className="hub-btn-blue shrink-0">
-            <Plus className="h-4 w-4" />
-            Ajouter une ressource
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <input
+              ref={manifestInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                void handleManifestFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => manifestInputRef.current?.click()}
+              className="hub-btn-secondary"
+            >
+              <FileJson className="h-4 w-4" />
+              Importer JSON
+            </button>
+            <button type="button" onClick={openNew} className="hub-btn-blue">
+              <Plus className="h-4 w-4" />
+              Ajouter une ressource
+            </button>
+          </div>
         )}
       </header>
 
@@ -498,6 +716,20 @@ export const ResourcesModule: React.FC = () => {
         </div>
       )}
 
+      {importMessage && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface-deep px-4 py-3 text-sm text-fg-strong">
+          <span>{importMessage}</span>
+          <button
+            type="button"
+            onClick={() => setImportMessage(null)}
+            className="rounded-full p-1 text-fg-muted hover:text-fg-strong"
+            aria-label="Fermer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Catalog Grid */}
       {loading ? (
         <div className="hub-card p-10 text-center font-mono text-xs uppercase tracking-widest text-fg-subtle">
@@ -527,6 +759,9 @@ export const ResourcesModule: React.FC = () => {
                   ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
                   : null;
             const downloadUrl = toDirectDownloadUrl(item.fileUrl);
+            const previewUrl = ytId ? null : toDrivePreviewUrl(item);
+            const isDraft = item.status === 'draft';
+            const isUnsetStatus = !item.status;
 
             return (
               <SpotlightCard
@@ -540,6 +775,14 @@ export const ResourcesModule: React.FC = () => {
                     alt={item.title}
                     category={item.category}
                   />
+
+                  {isAdmin && (isDraft || isUnsetStatus) && (
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      <span className="hub-chip text-[10px]">
+                        {isDraft ? 'Brouillon' : 'Sans statut'}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="flex items-start justify-between gap-2">
                     <h2 className="line-clamp-2 text-base font-semibold tracking-tight text-fg-strong">
@@ -585,7 +828,7 @@ export const ResourcesModule: React.FC = () => {
                 </div>
 
                 {/* Primary Action */}
-                <div className="mt-5 border-t border-line pt-4">
+                <div className="mt-5 space-y-2 border-t border-line pt-4">
                   {ytId ? (
                     <button
                       type="button"
@@ -595,6 +838,27 @@ export const ResourcesModule: React.FC = () => {
                       <Play className="h-3.5 w-3.5" />
                       Regarder
                     </button>
+                  ) : previewUrl ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href={previewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hub-btn-secondary w-full justify-center py-2 text-xs"
+                      >
+                        <Eye className="h-3.5 w-3.5 shrink-0" />
+                        Aperçu
+                      </a>
+                      <a
+                        href={downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hub-btn-blue w-full justify-center py-2 text-xs"
+                      >
+                        <ArrowDownToLine className="h-3.5 w-3.5 shrink-0" />
+                        Télécharger
+                      </a>
+                    </div>
                   ) : (
                     <a
                       href={downloadUrl}
@@ -605,6 +869,16 @@ export const ResourcesModule: React.FC = () => {
                       <ArrowDownToLine className="h-3.5 w-3.5" />
                       Télécharger / Ouvrir
                     </a>
+                  )}
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleStatus(item)}
+                      className="w-full rounded-full border border-line bg-surface-deep px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted transition-colors hover:border-line-strong hover:text-fg-strong"
+                    >
+                      {item.status === 'published' ? 'Passer en brouillon' : 'Publier'}
+                    </button>
                   )}
                 </div>
               </SpotlightCard>
@@ -727,6 +1001,18 @@ export const ResourcesModule: React.FC = () => {
               placeholder="https://drive.google.com/... ou https://youtube.com/..."
               className="hub-input font-mono text-xs"
             />
+          </div>
+
+          <div>
+            <label className="hub-label">Visibilité</label>
+            <select
+              value={statusValue}
+              onChange={(e) => setStatusValue(e.target.value as ResourceStatus)}
+              className="hub-select"
+            >
+              <option value="published">Publiée (visible par tous)</option>
+              <option value="draft">Brouillon (admin uniquement)</option>
+            </select>
           </div>
 
           {/* Dual-mode Thumbnail Selector (Upload compressed WebP OR Link URL) */}
@@ -865,6 +1151,73 @@ export const ResourcesModule: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Admin JSON Manifest Import Preview Modal */}
+      <Modal
+        open={Boolean(importPreview)}
+        onClose={() => {
+          if (!importing) setImportPreview(null);
+        }}
+        title="Importer un manifeste JSON"
+        maxWidthClass="max-w-lg"
+      >
+        {importPreview && (
+          <div className="space-y-4">
+            <p className="font-mono text-xs text-fg-subtle">{importPreview.fileName}</p>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-line bg-surface-deep p-3">
+                <p className="font-display text-2xl font-bold text-fg-strong">
+                  {importPreview.newEntries.length}
+                </p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+                  Nouveaux
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-deep p-3">
+                <p className="font-display text-2xl font-bold text-fg-strong">
+                  {importPreview.existingCount}
+                </p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+                  Déjà présents
+                </p>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-deep p-3">
+                <p className="font-display text-2xl font-bold text-fg-strong">
+                  {importPreview.invalidCount}
+                </p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+                  Invalides
+                </p>
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-fg-muted">
+              Les nouvelles entrées seront créées en mode <strong>Brouillon</strong> (invisibles
+              aux visiteurs jusqu’à validation manuelle). Les entrées déjà présentes ne sont pas
+              écrasées.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => setImportPreview(null)}
+                className="hub-btn-secondary"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={importing || importPreview.newEntries.length === 0}
+                onClick={() => void confirmManifestImport()}
+                className="hub-btn-blue"
+              >
+                {importing
+                  ? 'Importation…'
+                  : `Importer ${importPreview.newEntries.length} en brouillon`}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
