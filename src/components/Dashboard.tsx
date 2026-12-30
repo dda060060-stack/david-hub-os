@@ -178,7 +178,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           <div className="hero-stagger-3 flex shrink-0 flex-wrap items-center gap-2">
             <button type="button" onClick={() => onNavigate('sync')} className="hub-btn-blue">
               <CalendarDays className="h-4 w-4" />
-              Planification
+              Planning
             </button>
             <button
               type="button"

@@ -6,7 +6,6 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
   where,
   addDoc,
@@ -16,7 +15,6 @@ import {
   Cpu,
   Edit3,
   Eye,
-  FileJson,
   FileText,
   Image as ImageIcon,
   Play,
@@ -115,40 +113,6 @@ function getCreatedAtMs(val: ResourceItem['createdAt']): number {
     return val.toDate().getTime();
   }
   return 0;
-}
-
-/** Build deterministic Firestore document ID for imported Drive resources */
-function getManifestDocId(raw: { driveFileId?: string; fileUrl?: string; title?: string }): string {
-  const driveId = raw.driveFileId?.trim() || (raw.fileUrl ? getGoogleDriveId(raw.fileUrl) : null);
-  if (driveId) return `drive-${driveId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const slug = (raw.title || 'item')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 64);
-  return `import-${slug || Date.now()}`;
-}
-
-interface ManifestImportEntry {
-  docId: string;
-  title: string;
-  description: string;
-  category: ResourceCategory;
-  fileUrl: string;
-  thumbnailUrl: string;
-  tags: string[];
-  subType?: string;
-  driveFileId?: string;
-  previewUrl?: string;
-  mimeType?: string;
-  sizeBytes?: number;
-}
-
-interface ManifestPreviewState {
-  fileName: string;
-  newEntries: ManifestImportEntry[];
-  existingCount: number;
-  invalidCount: number;
 }
 
 /** Convert Google Drive sharing links to direct preview URL */
@@ -286,12 +250,6 @@ export const ResourcesModule: React.FC = () => {
 
   // Video player modal state
   const [playingVideo, setPlayingVideo] = useState<{ title: string; ytId: string } | null>(null);
-
-  // Admin JSON manifest import state
-  const manifestInputRef = useRef<HTMLInputElement>(null);
-  const [importPreview, setImportPreview] = useState<ManifestPreviewState | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   // Admin create / edit modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -520,119 +478,6 @@ export const ResourcesModule: React.FC = () => {
     }
   };
 
-  const handleManifestFile = async (file: File | undefined) => {
-    if (!file || !isAdmin) return;
-    setImportMessage(null);
-    setError(null);
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as { items?: Record<string, unknown>[] } | Record<string, unknown>[];
-      const rawItems = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : null;
-      if (!rawItems) {
-        setError('Format JSON invalide : tableau attendu (ou propriété "items").');
-        return;
-      }
-
-      const existingIds = new Set(items.map((it) => it.id));
-      const newEntries: ManifestImportEntry[] = [];
-      let existingCount = 0;
-      let invalidCount = 0;
-
-      for (const raw of rawItems) {
-        const rawTitle = typeof raw.title === 'string' ? raw.title.trim() : '';
-        const rawDesc = typeof raw.description === 'string' ? raw.description.trim() : '';
-        const rawCat = typeof raw.category === 'string' ? raw.category.trim() : '';
-        const rawFileUrl = typeof raw.fileUrl === 'string' ? raw.fileUrl.trim() : typeof raw.url === 'string' ? raw.url.trim() : '';
-        const rawDriveId = typeof raw.driveFileId === 'string' ? raw.driveFileId.trim() : '';
-        const rawPreviewUrl = typeof raw.previewUrl === 'string' ? raw.previewUrl.trim() : '';
-        const rawSubType = typeof raw.subType === 'string' ? raw.subType.trim() : '';
-        const rawMime = typeof raw.mimeType === 'string' ? raw.mimeType.trim() : '';
-        const rawSize = typeof raw.sizeBytes === 'number' && Number.isFinite(raw.sizeBytes) ? raw.sizeBytes : undefined;
-        const rawTags = Array.isArray(raw.tags)
-          ? raw.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map((t) => t.trim()).slice(0, 10)
-          : [];
-
-        if (
-          !rawTitle ||
-          !rawDesc ||
-          !CATEGORIES.includes(rawCat as ResourceCategory) ||
-          !isSafeHttpsUrl(rawFileUrl)
-        ) {
-          invalidCount += 1;
-          continue;
-        }
-
-        const driveId = rawDriveId || getGoogleDriveId(rawFileUrl) || undefined;
-        const docId = getManifestDocId({ driveFileId: driveId, fileUrl: rawFileUrl, title: rawTitle });
-
-        if (existingIds.has(docId)) {
-          existingCount += 1;
-          continue;
-        }
-        existingIds.add(docId);
-
-        let thumb = typeof raw.thumbnailUrl === 'string' ? raw.thumbnailUrl.trim() : '';
-        if (!thumb && rawCat === 'Image / Schéma' && driveId) {
-          thumb = `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`;
-        }
-        if (thumb && !isSafeThumbnailValue(thumb)) {
-          thumb = '';
-        }
-
-        newEntries.push({
-          docId,
-          title: rawTitle.slice(0, 160),
-          description: rawDesc.slice(0, 2000),
-          category: rawCat as ResourceCategory,
-          fileUrl: rawFileUrl,
-          thumbnailUrl: thumb,
-          tags: rawTags,
-          ...(rawSubType ? { subType: rawSubType.slice(0, 64) } : {}),
-          ...(driveId ? { driveFileId: driveId.slice(0, 128) } : {}),
-          ...(rawPreviewUrl && isSafeHttpsUrl(rawPreviewUrl) ? { previewUrl: rawPreviewUrl } : {}),
-          ...(rawMime ? { mimeType: rawMime.slice(0, 128) } : {}),
-          ...(rawSize !== undefined && rawSize >= 0 ? { sizeBytes: Math.round(rawSize) } : {}),
-        });
-      }
-
-      setImportPreview({
-        fileName: file.name,
-        newEntries,
-        existingCount,
-        invalidCount,
-      });
-    } catch {
-      setError('Impossible de lire ce fichier JSON.');
-    }
-  };
-
-  const confirmManifestImport = async () => {
-    if (!db || !isAdmin || !importPreview || importPreview.newEntries.length === 0) return;
-    setImporting(true);
-    setError(null);
-    let created = 0;
-    try {
-      for (const entry of importPreview.newEntries) {
-        const { docId, ...fields } = entry;
-        await setDoc(doc(db, 'resources', docId), {
-          ...fields,
-          status: 'draft',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        created += 1;
-      }
-      setImportMessage(
-        `${created} ressource(s) importée(s) en brouillon (${importPreview.existingCount} déjà présente(s) ignorée(s)).`
-      );
-      setImportPreview(null);
-    } catch {
-      setError('Erreur pendant l’import JSON. Vérifiez les droits administrateur.');
-    } finally {
-      setImporting(false);
-    }
-  };
-
   const handleDelete = async (id: string) => {
     if (!db || !isAdmin) return;
     try {
@@ -660,24 +505,6 @@ export const ResourcesModule: React.FC = () => {
         </div>
         {isAdmin && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <input
-              ref={manifestInputRef}
-              type="file"
-              accept=".json,application/json"
-              className="hidden"
-              onChange={(e) => {
-                void handleManifestFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => manifestInputRef.current?.click()}
-              className="hub-btn-secondary"
-            >
-              <FileJson className="h-4 w-4" />
-              Importer JSON
-            </button>
             <button type="button" onClick={openNew} className="hub-btn-blue">
               <Plus className="h-4 w-4" />
               Ajouter une ressource
@@ -721,20 +548,6 @@ export const ResourcesModule: React.FC = () => {
       {error && (
         <div className="rounded-xl border border-line-strong bg-surface-deep px-4 py-3 text-sm text-fg">
           {error}
-        </div>
-      )}
-
-      {importMessage && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface-deep px-4 py-3 text-sm text-fg-strong">
-          <span>{importMessage}</span>
-          <button
-            type="button"
-            onClick={() => setImportMessage(null)}
-            className="rounded-full p-1 text-fg-muted hover:text-fg-strong"
-            aria-label="Fermer"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       )}
 
@@ -1159,73 +972,6 @@ export const ResourcesModule: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* Admin JSON Manifest Import Preview Modal */}
-      <Modal
-        open={Boolean(importPreview)}
-        onClose={() => {
-          if (!importing) setImportPreview(null);
-        }}
-        title="Importer un manifeste JSON"
-        maxWidthClass="max-w-lg"
-      >
-        {importPreview && (
-          <div className="space-y-4">
-            <p className="font-mono text-xs text-fg-subtle">{importPreview.fileName}</p>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-line bg-surface-deep p-3">
-                <p className="font-display text-2xl font-bold text-fg-strong">
-                  {importPreview.newEntries.length}
-                </p>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                  Nouveaux
-                </p>
-              </div>
-              <div className="rounded-xl border border-line bg-surface-deep p-3">
-                <p className="font-display text-2xl font-bold text-fg-strong">
-                  {importPreview.existingCount}
-                </p>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                  Déjà présents
-                </p>
-              </div>
-              <div className="rounded-xl border border-line bg-surface-deep p-3">
-                <p className="font-display text-2xl font-bold text-fg-strong">
-                  {importPreview.invalidCount}
-                </p>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                  Invalides
-                </p>
-              </div>
-            </div>
-            <p className="text-xs leading-relaxed text-fg-muted">
-              Les nouvelles entrées seront créées en mode <strong>Brouillon</strong> (invisibles
-              aux visiteurs jusqu’à validation manuelle). Les entrées déjà présentes ne sont pas
-              écrasées.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={importing}
-                onClick={() => setImportPreview(null)}
-                className="hub-btn-secondary"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                disabled={importing || importPreview.newEntries.length === 0}
-                onClick={() => void confirmManifestImport()}
-                className="hub-btn-blue"
-              >
-                {importing
-                  ? 'Importation…'
-                  : `Importer ${importPreview.newEntries.length} en brouillon`}
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

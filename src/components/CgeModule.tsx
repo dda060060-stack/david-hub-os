@@ -2,12 +2,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
-  FileJson,
   FolderPlus,
   ImagePlus,
   Plus,
   Trash2,
-  X,
 } from 'lucide-react';
 import { CgeProject, ProjectResource, ProjectResourceType, VisibilityStatus } from '../types';
 import { useHub } from '../context/HubContext';
@@ -32,30 +30,6 @@ type ProjectTab = 'ongoing' | 'completed' | 'submit';
 
 const ADMIN_EMAIL = 'dda060060@gmail.com';
 
-function slugifyTitle(raw: string): string {
-  return raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 80);
-}
-
-interface ProjectImportEntry {
-  docId: string;
-  input: ProjectInput;
-  skippedLocalImage: boolean;
-}
-
-interface ProjectImportPreview {
-  fileName: string;
-  newEntries: ProjectImportEntry[];
-  existingCount: number;
-  invalidCount: number;
-  skippedLocalImageCount: number;
-}
-
 function detectResourceType(url: string): ProjectResourceType {
   const lower = url.trim().toLowerCase();
   if (isGoogleDriveFolderUrl(url)) return 'folder';
@@ -73,7 +47,6 @@ export const CgeModule: React.FC = () => {
     loading,
     error,
     createProject,
-    createProjectWithId,
     updateProject,
     setProjectVisibility,
     deleteProject,
@@ -82,13 +55,7 @@ export const CgeModule: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<ProjectTab>('ongoing');
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-
-  // Admin JSON import state
-  const manifestInputRef = useRef<HTMLInputElement>(null);
-  const [importPreview, setImportPreview] = useState<ProjectImportPreview | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [importMessage, setImportMessage] = useState<string | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Admin-only create/edit project modal
   const [projectModalOpen, setProjectModalOpen] = useState(false);
@@ -344,154 +311,9 @@ export const CgeModule: React.FC = () => {
     const nextVis: VisibilityStatus = project.visibility === 'published' ? 'draft' : 'published';
     try {
       await setProjectVisibility(project.id, nextVis);
+      setActionError(null);
     } catch {
-      setImportError('Impossible de modifier la visibilité de ce projet.');
-    }
-  };
-
-  const handleManifestFile = async (file: File | undefined) => {
-    if (!file || !isAdmin) return;
-    setImportMessage(null);
-    setImportError(null);
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as unknown;
-      const rawItems = Array.isArray(parsed)
-        ? parsed
-        : parsed && typeof parsed === 'object'
-          ? [parsed]
-          : null;
-      if (!rawItems) {
-        setImportError('Format JSON invalide : objet projet ou tableau attendu.');
-        return;
-      }
-
-      const existingIds = new Set(projects.map((p) => p.id));
-      const existingTitles = new Set(projects.map((p) => slugifyTitle(p.title)));
-      const newEntries: ProjectImportEntry[] = [];
-      let existingCount = 0;
-      let invalidCount = 0;
-      let skippedLocalImageCount = 0;
-
-      for (const raw of rawItems) {
-        if (!raw || typeof raw !== 'object') {
-          invalidCount += 1;
-          continue;
-        }
-        const obj = raw as Record<string, unknown>;
-        const rawTitle = typeof obj.title === 'string' ? obj.title.trim() : '';
-        const rawDesc = typeof obj.description === 'string' ? obj.description.trim() : '';
-        const rawStatus =
-          obj.status === 'actif' || obj.status === 'pause' || obj.status === 'termine'
-            ? obj.status
-            : 'actif';
-        const rawProgress =
-          typeof obj.progress === 'number' && Number.isFinite(obj.progress)
-            ? Math.max(0, Math.min(100, Math.round(obj.progress)))
-            : 0;
-
-        if (!rawTitle || !rawDesc) {
-          invalidCount += 1;
-          continue;
-        }
-
-        const slug = slugifyTitle(rawTitle) || `projet-${Date.now()}`;
-        const docId = `import-${slug}`;
-        if (existingIds.has(docId) || existingTitles.has(slug)) {
-          existingCount += 1;
-          continue;
-        }
-        existingIds.add(docId);
-        existingTitles.add(slug);
-
-        let imageUrl = '';
-        let skippedLocalImage = false;
-        if (typeof obj.imageUrl === 'string' && obj.imageUrl.trim()) {
-          const img = obj.imageUrl.trim();
-          if (isSafeHttpsUrl(img) || (/^data:image\/(webp|jpeg|png);base64,.+/.test(img) && img.length <= MAX_PROJECT_DATA_URL_LENGTH)) {
-            imageUrl = img;
-          } else {
-            skippedLocalImage = true;
-            skippedLocalImageCount += 1;
-          }
-        }
-
-        const resources: ProjectResource[] = Array.isArray(obj.resources)
-          ? obj.resources
-              .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
-              .filter((r) => typeof r.label === 'string' && r.label.trim() && typeof r.url === 'string' && isSafeHttpsUrl(r.url))
-              .slice(0, 15)
-              .map((r, i) => ({
-                id: typeof r.id === 'string' && r.id.trim() ? r.id.trim() : uid(`res-${i}`),
-                label: (r.label as string).trim().slice(0, 120),
-                url: (r.url as string).trim().slice(0, 1000),
-                type:
-                  r.type === 'pdf' || r.type === 'folder' || r.type === 'video' || r.type === 'link'
-                    ? r.type
-                    : detectResourceType(r.url as string),
-              }))
-          : [];
-
-        const skillsNeeded = Array.isArray(obj.skillsNeeded)
-          ? obj.skillsNeeded.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).map((s) => s.trim()).slice(0, 15)
-          : [];
-
-        newEntries.push({
-          docId,
-          skippedLocalImage,
-          input: {
-            title: rawTitle.slice(0, 160),
-            description: rawDesc.slice(0, 4000),
-            status: rawStatus,
-            progress: rawProgress,
-            visibility: 'draft',
-            lead: typeof obj.lead === 'string' && obj.lead.trim() ? obj.lead.trim().slice(0, 120) : 'Hub TechGenie',
-            deadline: typeof obj.deadline === 'string' ? obj.deadline.trim().slice(0, 32) : '',
-            domain: typeof obj.domain === 'string' ? obj.domain.trim().slice(0, 80) : '',
-            summary: typeof obj.summary === 'string' ? obj.summary.trim().slice(0, 300) : '',
-            team: typeof obj.team === 'string' ? obj.team.trim().slice(0, 160) : '',
-            demoUrl: typeof obj.demoUrl === 'string' && isSafeHttpsUrl(obj.demoUrl) ? obj.demoUrl.trim().slice(0, 1000) : '',
-            imageUrl,
-            skillsNeeded,
-            resources,
-          },
-        });
-      }
-
-      setImportPreview({
-        fileName: file.name,
-        newEntries,
-        existingCount,
-        invalidCount,
-        skippedLocalImageCount,
-      });
-    } catch {
-      setImportError('Impossible de lire ce fichier JSON.');
-    }
-  };
-
-  const confirmManifestImport = async () => {
-    if (!isAdmin || !importPreview || importPreview.newEntries.length === 0) return;
-    setImporting(true);
-    setImportError(null);
-    let created = 0;
-    try {
-      for (const entry of importPreview.newEntries) {
-        await createProjectWithId(entry.docId, entry.input);
-        created += 1;
-      }
-      const imgNote =
-        importPreview.skippedLocalImageCount > 0
-          ? ' Chemin image local ignoré : ajoutez la miniature .webp depuis Modifier.'
-          : '';
-      setImportMessage(
-        `${created} projet(s) importé(s) en brouillon (${importPreview.existingCount} déjà présent(s) ignoré(s)).${imgNote}`
-      );
-      setImportPreview(null);
-    } catch {
-      setImportError('Erreur pendant l’import JSON. Vérifiez vos droits administrateur.');
-    } finally {
-      setImporting(false);
+      setActionError('Impossible de modifier la visibilité de ce projet.');
     }
   };
 
@@ -539,30 +361,10 @@ export const CgeModule: React.FC = () => {
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isAdmin && activeTab !== 'submit' && (
-            <>
-              <input
-                ref={manifestInputRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={(e) => {
-                  void handleManifestFile(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => manifestInputRef.current?.click()}
-                className="hub-btn-secondary"
-              >
-                <FileJson className="h-4 w-4" />
-                Importer JSON
-              </button>
-              <button type="button" onClick={openNewProject} className="hub-btn-secondary">
-                <Plus className="h-4 w-4" />
-                Ajouter un projet
-              </button>
-            </>
+            <button type="button" onClick={openNewProject} className="hub-btn-secondary">
+              <Plus className="h-4 w-4" />
+              Ajouter un projet
+            </button>
           )}
 
           <button
@@ -640,23 +442,9 @@ export const CgeModule: React.FC = () => {
         </button>
       </div>
 
-      {importError && (
+      {actionError && (
         <div className="rounded-xl border border-line-strong bg-surface-deep px-4 py-3 text-sm text-fg">
-          {importError}
-        </div>
-      )}
-
-      {importMessage && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface-deep px-4 py-3 text-sm text-fg-strong">
-          <span>{importMessage}</span>
-          <button
-            type="button"
-            onClick={() => setImportMessage(null)}
-            className="rounded-full p-1 text-fg-muted hover:text-fg-strong"
-            aria-label="Fermer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {actionError}
         </div>
       )}
 
@@ -1020,80 +808,6 @@ export const CgeModule: React.FC = () => {
               </button>
             </div>
           </form>
-        </Modal>
-      )}
-
-      {/* Admin JSON Import Preview Modal */}
-      {isAdmin && (
-        <Modal
-          open={Boolean(importPreview)}
-          onClose={() => {
-            if (!importing) setImportPreview(null);
-          }}
-          title="Importer un projet JSON"
-          maxWidthClass="max-w-lg"
-        >
-          {importPreview && (
-            <div className="space-y-4">
-              <p className="font-mono text-xs text-fg-subtle">{importPreview.fileName}</p>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl border border-line bg-surface-deep p-3">
-                  <p className="font-display text-2xl font-bold text-fg-strong">
-                    {importPreview.newEntries.length}
-                  </p>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                    Nouveaux
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-surface-deep p-3">
-                  <p className="font-display text-2xl font-bold text-fg-strong">
-                    {importPreview.existingCount}
-                  </p>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                    Déjà présents
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-surface-deep p-3">
-                  <p className="font-display text-2xl font-bold text-fg-strong">
-                    {importPreview.invalidCount}
-                  </p>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                    Invalides
-                  </p>
-                </div>
-              </div>
-              {importPreview.skippedLocalImageCount > 0 && (
-                <p className="rounded-xl border border-line-strong bg-surface-deep px-3 py-2 text-xs text-fg">
-                  Chemin d’image local détecté ({importPreview.skippedLocalImageCount}) : ignoré à
-                  l’import. Ajoutez la miniature <code>.webp</code> depuis la modale d’édition.
-                </p>
-              )}
-              <p className="text-xs leading-relaxed text-fg-muted">
-                Les nouvelles entrées seront enregistrées en mode <strong>Brouillon</strong>{' '}
-                (invisibles aux visiteurs jusqu’à validation manuelle).
-              </p>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={importing}
-                  onClick={() => setImportPreview(null)}
-                  className="hub-btn-secondary"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  disabled={importing || importPreview.newEntries.length === 0}
-                  onClick={() => void confirmManifestImport()}
-                  className="hub-btn-blue"
-                >
-                  {importing
-                    ? 'Importation…'
-                    : `Importer ${importPreview.newEntries.length} en brouillon`}
-                </button>
-              </div>
-            </div>
-          )}
         </Modal>
       )}
     </div>

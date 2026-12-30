@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Box,
   Download,
@@ -7,12 +7,12 @@ import {
   RotateCcw,
   Search,
   Sun,
-  Upload,
   User,
 } from 'lucide-react';
 import { TabId } from '../types';
 import { useHub } from '../context/HubContext';
 import { useTheme } from '../context/ThemeContext';
+import { exportAdminContentJson, resetAdminContent } from '../services/adminData';
 import { AuthModal } from './AuthModal';
 import { Modal } from './Modal';
 import { CommandPalette } from './CommandPalette';
@@ -69,15 +69,15 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
     isAuthModalOpen,
     setAuthModalOpen,
     resetToSeedData,
-    exportBackup,
-    importBackup,
   } = useHub();
   const { theme, toggleTheme, gridEnabled, toggleGrid } = useTheme();
   const [resetOpen, setResetOpen] = useState(false);
+  const [resetStep, setResetStep] = useState<1 | 2>(1);
+  const [resetting, setResetting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -92,16 +92,40 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2600);
+    window.setTimeout(() => setToast(null), 3200);
   };
 
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const res = importBackup(text);
-    showToast(res.ok ? 'Sauvegarde importée.' : res.error ?? 'Échec de l’importation.');
-    e.target.value = '';
+  const handleExport = async () => {
+    if (!isAdmin || exporting) return;
+    setExporting(true);
+    try {
+      const counts = await exportAdminContentJson();
+      showToast(
+        `Export JSON prêt (${counts.resources} ress., ${counts.projects} proj., ${counts.announcements} ann., ${counts.meetings} salles).`
+      );
+    } catch {
+      showToast('Export impossible. Vérifiez vos droits administrateur.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    if (!isAdmin || resetting) return;
+    setResetting(true);
+    try {
+      const res = await resetAdminContent();
+      resetToSeedData();
+      setResetOpen(false);
+      setResetStep(1);
+      showToast(
+        `Réinitialisé : ${res.resourcesDeleted} ress., ${res.projectsDeleted} proj., ${res.announcementsDeleted} ann., ${res.meetingsDeleted} salles.`
+      );
+    } catch {
+      showToast('Réinitialisation impossible. Vérifiez vos droits administrateur.');
+    } finally {
+      setResetting(false);
+    }
   };
 
   const navigate = (tab: TabId) => {
@@ -435,30 +459,21 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                 <li>
                   <button
                     type="button"
-                    onClick={() => {
-                      exportBackup();
-                      showToast('Sauvegarde JSON exportée.');
-                    }}
-                    className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
+                    disabled={exporting}
+                    onClick={() => void handleExport()}
+                    className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong disabled:opacity-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Exporter JSON
+                    {exporting ? 'Export…' : 'Exporter JSON'}
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    Importer JSON
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setResetOpen(true)}
+                    onClick={() => {
+                      setResetStep(1);
+                      setResetOpen(true);
+                    }}
                     className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -560,14 +575,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
         </div>
       </footer>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="application/json"
-        className="hidden"
-        onChange={handleImport}
-      />
-
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 rounded-full border border-line-strong bg-surface px-4 py-2 text-xs font-medium text-fg-strong animate-appear">
           {toast}
@@ -584,32 +591,80 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
 
       <Modal
         open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Réinitialiser les données ?"
-        subtitle="Cette action restaure les données d’exemple initiales."
+        onClose={() => {
+          if (!resetting) {
+            setResetOpen(false);
+            setResetStep(1);
+          }
+        }}
+        title={resetStep === 1 ? 'Réinitialiser les données ?' : 'Confirmer la suppression'}
+        subtitle={
+          resetStep === 1
+            ? 'Vide les contenus publics vers un état neuf (aucun pré-exemple réinjecté).'
+            : 'Deuxième confirmation requise avant la suppression définitive.'
+        }
         maxWidthClass="max-w-md"
       >
-        <p className="text-sm leading-relaxed text-fg-muted">
-          Vos cours, évaluations, carnets NotebookLM, tâches de projet, habitudes et entrées de journal
-          actuels seront remplacés par le jeu de démonstration.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={() => setResetOpen(false)} className="hub-btn-secondary">
-            Annuler
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              resetToSeedData();
-              setResetOpen(false);
-              showToast('Données d’exemple restaurées.');
-            }}
-            className="hub-btn-danger"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Réinitialiser
-          </button>
-        </div>
+        {resetStep === 1 ? (
+          <>
+            <p className="text-sm leading-relaxed text-fg-muted">
+              Cette action supprime les documents actuels des collections{' '}
+              <strong className="text-fg-strong">Ressources</strong>,{' '}
+              <strong className="text-fg-strong">Projets</strong>,{' '}
+              <strong className="text-fg-strong">Annonces</strong> et{' '}
+              <strong className="text-fg-strong">Planning</strong> (salles et participants), ainsi
+              que les préférences locales du navigateur. Votre compte administrateur et les profils
+              utilisateurs restent intacts.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setResetOpen(false);
+                  setResetStep(1);
+                }}
+                className="hub-btn-secondary"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetStep(2)}
+                className="hub-btn-blue"
+              >
+                Continuer
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm leading-relaxed text-fg-muted">
+              Les contenus supprimés seront remis à <strong className="text-fg-strong">0</strong>{' '}
+              sans réinjection de données de démonstration. Pensez à effectuer un{' '}
+              <strong className="text-fg-strong">Exporter JSON</strong> avant de confirmer si vous
+              souhaitez conserver une copie.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setResetStep(1)}
+                className="hub-btn-secondary"
+              >
+                Retour
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => void handleConfirmReset()}
+                className="hub-btn-danger"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {resetting ? 'Réinitialisation…' : 'Confirmer et vider'}
+              </button>
+            </div>
+          </>
+        )}
       </Modal>
     </div>
   );

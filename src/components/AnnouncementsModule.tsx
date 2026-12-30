@@ -6,13 +6,11 @@ import {
   deleteDoc,
   doc,
   serverTimestamp,
-  setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import {
   ArrowUpRight,
   Edit3,
-  FileJson,
   Megaphone,
   Plus,
   Trash2,
@@ -20,7 +18,6 @@ import {
   X,
 } from 'lucide-react';
 import { Announcement, AnnouncementCategory, VisibilityStatus } from '../types';
-import { Modal } from './Modal';
 import { db } from '../services/firebase';
 import { useHub } from '../context/HubContext';
 import { useAnnouncements } from '../hooks/useAnnouncements';
@@ -48,35 +45,6 @@ import {
 const ADMIN_EMAIL = 'dda060060@gmail.com';
 const CATEGORIES: AnnouncementCategory[] = ['Info', 'Mise à jour', 'Cours', 'Événement'];
 const PAGE_SIZE = 6;
-
-function slugifyTitle(raw: string): string {
-  return raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 80);
-}
-
-interface AnnouncementImportEntry {
-  docId: string;
-  title: string;
-  content: string;
-  category: AnnouncementCategory;
-  authorName: string;
-  linkUrl: string;
-  thumbnailUrl: string;
-  pinned: boolean;
-}
-
-interface AnnouncementImportPreview {
-  fileName: string;
-  newEntries: AnnouncementImportEntry[];
-  existingCount: number;
-  invalidCount: number;
-  skippedLocalImageCount: number;
-}
 
 export const AnnouncementsModule: React.FC = () => {
   const { user } = useHub();
@@ -106,12 +74,6 @@ export const AnnouncementsModule: React.FC = () => {
   const [linkUrl, setLinkUrl] = useState('');
   const [pinned, setPinned] = useState(false);
   const [visibilityValue, setVisibilityValue] = useState<VisibilityStatus>('published');
-
-  // Admin JSON import state
-  const manifestInputRef = useRef<HTMLInputElement>(null);
-  const [importPreview, setImportPreview] = useState<AnnouncementImportPreview | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   // Admin thumbnail upload state
   const [thumbMode, setThumbMode] = useState<'upload' | 'url'>('upload');
@@ -349,124 +311,6 @@ export const AnnouncementsModule: React.FC = () => {
     }
   };
 
-  const handleManifestFile = async (file: File | undefined) => {
-    if (!file || !isAdmin) return;
-    setImportMessage(null);
-    setActionError(null);
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as unknown;
-      const rawItems = Array.isArray(parsed)
-        ? parsed
-        : parsed && typeof parsed === 'object'
-          ? [parsed]
-          : null;
-      if (!rawItems) {
-        setActionError('Format JSON invalide : objet annonce ou tableau attendu.');
-        return;
-      }
-
-      const existingIds = new Set(items.map((it) => it.id));
-      const existingTitles = new Set(items.map((it) => slugifyTitle(it.title)));
-      const newEntries: AnnouncementImportEntry[] = [];
-      let existingCount = 0;
-      let invalidCount = 0;
-      let skippedLocalImageCount = 0;
-
-      for (const raw of rawItems) {
-        if (!raw || typeof raw !== 'object') {
-          invalidCount += 1;
-          continue;
-        }
-        const obj = raw as Record<string, unknown>;
-        const rawTitle = typeof obj.title === 'string' ? obj.title.trim() : '';
-        const rawContent = typeof obj.content === 'string' ? obj.content.trim() : '';
-        const rawCat = typeof obj.category === 'string' ? obj.category.trim() : '';
-        if (!rawTitle || !rawContent || !CATEGORIES.includes(rawCat as AnnouncementCategory)) {
-          invalidCount += 1;
-          continue;
-        }
-
-        const slug = slugifyTitle(rawTitle) || `annonce-${Date.now()}`;
-        const docId = `import-${slug}`;
-        if (existingIds.has(docId) || existingTitles.has(slug)) {
-          existingCount += 1;
-          continue;
-        }
-        existingIds.add(docId);
-        existingTitles.add(slug);
-
-        let thumb = '';
-        if (typeof obj.thumbnailUrl === 'string' && obj.thumbnailUrl.trim()) {
-          const t = obj.thumbnailUrl.trim();
-          if (isSafeThumbnailValue(t)) {
-            thumb = t;
-          } else {
-            skippedLocalImageCount += 1;
-          }
-        }
-
-        newEntries.push({
-          docId,
-          title: rawTitle.slice(0, 160),
-          content: rawContent.slice(0, 4000),
-          category: rawCat as AnnouncementCategory,
-          authorName:
-            typeof obj.authorName === 'string' && obj.authorName.trim()
-              ? obj.authorName.trim().slice(0, 80)
-              : 'Hub TechGenie',
-          linkUrl:
-            typeof obj.linkUrl === 'string' && isSafeHttpsUrl(obj.linkUrl)
-              ? obj.linkUrl.trim().slice(0, 500)
-              : '',
-          thumbnailUrl: thumb,
-          pinned: Boolean(obj.pinned),
-        });
-      }
-
-      setImportPreview({
-        fileName: file.name,
-        newEntries,
-        existingCount,
-        invalidCount,
-        skippedLocalImageCount,
-      });
-    } catch {
-      setActionError('Impossible de lire ce fichier JSON.');
-    }
-  };
-
-  const confirmManifestImport = async () => {
-    if (!db || !isAdmin || !importPreview || importPreview.newEntries.length === 0) return;
-    setImporting(true);
-    setActionError(null);
-    let created = 0;
-    try {
-      for (const entry of importPreview.newEntries) {
-        const { docId, ...fields } = entry;
-        await setDoc(doc(db, 'announcements', docId), {
-          ...fields,
-          visibility: 'draft',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        created += 1;
-      }
-      const imgNote =
-        importPreview.skippedLocalImageCount > 0
-          ? ' Chemin image local ignoré : ajoutez la miniature .webp depuis Modifier.'
-          : '';
-      setImportMessage(
-        `${created} annonce(s) importée(s) en brouillon (${importPreview.existingCount} déjà présente(s) ignorée(s)).${imgNote}`
-      );
-      setImportPreview(null);
-    } catch {
-      setActionError('Erreur pendant l’import JSON. Vérifiez vos droits administrateur.');
-    } finally {
-      setImporting(false);
-    }
-  };
-
   return (
     <div className="space-y-8 animate-appear">
       {/* Compact Page Header */}
@@ -486,24 +330,6 @@ export const AnnouncementsModule: React.FC = () => {
 
         {isAdmin && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <input
-              ref={manifestInputRef}
-              type="file"
-              accept=".json,application/json"
-              className="hidden"
-              onChange={(e) => {
-                void handleManifestFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => manifestInputRef.current?.click()}
-              className="hub-btn-secondary px-4 py-2 text-xs"
-            >
-              <FileJson className="h-4 w-4" />
-              Importer JSON
-            </button>
             <button type="button" onClick={openNew} className="hub-btn-blue px-4 py-2 text-xs">
               <Plus className="h-4 w-4" />
               Nouvelle annonce
@@ -515,20 +341,6 @@ export const AnnouncementsModule: React.FC = () => {
       {error && (
         <div className="rounded-xl border border-line-strong bg-surface-deep px-4 py-3 text-sm text-danger">
           {error}
-        </div>
-      )}
-
-      {importMessage && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface-deep px-4 py-3 text-sm text-fg-strong">
-          <span>{importMessage}</span>
-          <button
-            type="button"
-            onClick={() => setImportMessage(null)}
-            className="rounded-full p-1 text-fg-muted hover:text-fg-strong"
-            aria-label="Fermer"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       )}
 
@@ -1001,80 +813,6 @@ export const AnnouncementsModule: React.FC = () => {
           </div>,
           document.body
         )}
-
-      {/* Admin JSON Import Preview Modal */}
-      {isAdmin && (
-        <Modal
-          open={Boolean(importPreview)}
-          onClose={() => {
-            if (!importing) setImportPreview(null);
-          }}
-          title="Importer une annonce JSON"
-          maxWidthClass="max-w-lg"
-        >
-          {importPreview && (
-            <div className="space-y-4">
-              <p className="font-mono text-xs text-fg-subtle">{importPreview.fileName}</p>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl border border-line bg-surface-deep p-3">
-                  <p className="font-display text-2xl font-bold text-fg-strong">
-                    {importPreview.newEntries.length}
-                  </p>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                    Nouveaux
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-surface-deep p-3">
-                  <p className="font-display text-2xl font-bold text-fg-strong">
-                    {importPreview.existingCount}
-                  </p>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                    Déjà présents
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-surface-deep p-3">
-                  <p className="font-display text-2xl font-bold text-fg-strong">
-                    {importPreview.invalidCount}
-                  </p>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                    Invalides
-                  </p>
-                </div>
-              </div>
-              {importPreview.skippedLocalImageCount > 0 && (
-                <p className="rounded-xl border border-line-strong bg-surface-deep px-3 py-2 text-xs text-fg">
-                  Chemin d’image local détecté ({importPreview.skippedLocalImageCount}) : ignoré à
-                  l’import. Ajoutez la miniature <code>.webp</code> depuis la modale d’édition.
-                </p>
-              )}
-              <p className="text-xs leading-relaxed text-fg-muted">
-                Les nouvelles annonces seront enregistrées en mode <strong>Brouillon</strong>{' '}
-                (invisibles aux visiteurs jusqu’à validation manuelle).
-              </p>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={importing}
-                  onClick={() => setImportPreview(null)}
-                  className="hub-btn-secondary"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  disabled={importing || importPreview.newEntries.length === 0}
-                  onClick={() => void confirmManifestImport()}
-                  className="hub-btn-blue"
-                >
-                  {importing
-                    ? 'Importation…'
-                    : `Importer ${importPreview.newEntries.length} en brouillon`}
-                </button>
-              </div>
-            </div>
-          )}
-        </Modal>
-      )}
     </div>
   );
 };
