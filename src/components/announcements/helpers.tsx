@@ -34,8 +34,21 @@ export function getDateParts(val: Announcement['createdAt']): { day: string; mon
   return { day, monthYear };
 }
 
+/** Strips inline Markdown markers (**, *, __, _) for plain-text card excerpts. */
+export function stripMarkdownInline(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/(^|\s)_(.+?)_(?=\s|$|[.,;:!?])/g, '$1$2')
+    .replace(/\*\*|__/g, '')
+    .replace(/^[#>*•-]+\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function getExcerpt(text: string, max = 140): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = stripMarkdownInline(text);
   if (clean.length <= max) return clean;
   return `${clean.slice(0, max).trimEnd()}…`;
 }
