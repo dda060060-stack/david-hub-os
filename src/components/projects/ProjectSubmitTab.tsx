@@ -1,14 +1,53 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, ClipboardList, MessageCircle, QrCode } from 'lucide-react';
+import { ArrowUpRight, Check, ClipboardList, Copy, MessageCircle, QrCode } from 'lucide-react';
 import { PROJECT_CONTACT, buildWhatsAppUrl } from '../../config/contact';
 import { isSafeHttpsUrl } from '../../utils/imageUpload';
 
-type SubmitKind = 'Proposer un projet' | 'Partager une idée' | 'Rejoindre une équipe';
+type SubmitKind =
+  | 'Proposer un projet'
+  | 'Partager une idée'
+  | 'Rejoindre une équipe'
+  | 'Rejoindre le club'
+  | 'Formation / Conférence / Rencontre';
 
-const SUBMIT_KINDS: SubmitKind[] = [
-  'Proposer un projet',
-  'Partager une idée',
-  'Rejoindre une équipe',
+interface SubmitKindMeta {
+  id: SubmitKind;
+  fieldLabel: string;
+  placeholder: string;
+  intro: string;
+}
+
+const SUBMIT_KINDS: SubmitKindMeta[] = [
+  {
+    id: 'Proposer un projet',
+    fieldLabel: 'Titre du projet (optionnel)',
+    placeholder: 'Ex : Station météo connectée LoRa',
+    intro: 'Je souhaite proposer un projet technique à Hub TechGenie.',
+  },
+  {
+    id: 'Partager une idée',
+    fieldLabel: 'Sujet de votre idée (optionnel)',
+    placeholder: 'Ex : Banc de test solaire portable',
+    intro: 'Je souhaite partager une idée ou une suggestion.',
+  },
+  {
+    id: 'Rejoindre une équipe',
+    fieldLabel: 'Nom du projet visé (optionnel)',
+    placeholder: 'Ex : Nom d’un projet en cours',
+    intro: 'Je souhaite rejoindre une équipe sur un projet en cours.',
+  },
+  {
+    id: 'Rejoindre le club',
+    fieldLabel: 'Pôle ou domaine d’intérêt (optionnel)',
+    placeholder: 'Ex : Prototypage, Formations, Communication',
+    intro: 'Je souhaite adhérer au Club Génie Électrique.',
+  },
+  {
+    id: 'Formation / Conférence / Rencontre',
+    fieldLabel: 'Session ou thème souhaité (optionnel)',
+    placeholder: 'Ex : Atelier KiCad, conférence solaire…',
+    intro: 'Je suis intéressé(e) par une formation, conférence ou rencontre.',
+  },
 ];
 
 export const ProjectSubmitTab: React.FC = () => {
@@ -17,21 +56,36 @@ export const ProjectSubmitTab: React.FC = () => {
   const [message, setMessage] = useState('');
   const [qrHidden, setQrHidden] = useState(false);
   const [showIframe, setShowIframe] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const hasGoogleForm = Boolean(
+  const activeMeta = SUBMIT_KINDS.find((k) => k.id === kind) ?? SUBMIT_KINDS[0];
+
+  const hasFormUrl = Boolean(
     PROJECT_CONTACT.googleFormUrl && isSafeHttpsUrl(PROJECT_CONTACT.googleFormUrl)
   );
 
   const composedMessage = [
     `Bonjour Hub TechGenie,`,
+    activeMeta.intro,
     `Objet : ${kind}`,
-    title.trim() ? `Projet / Titre : ${title.trim()}` : '',
+    title.trim() ? `Précision : ${title.trim()}` : '',
     message.trim() ? `Message : ${message.trim()}` : '',
   ]
     .filter(Boolean)
     .join('\n');
 
   const whatsappHref = buildWhatsAppUrl(composedMessage);
+
+  const handleCopyFormLink = async () => {
+    if (!hasFormUrl) return;
+    try {
+      await navigator.clipboard.writeText(PROJECT_CONTACT.googleFormUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback ignored cleanly
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -47,27 +101,28 @@ export const ProjectSubmitTab: React.FC = () => {
                 WhatsApp direct
               </h2>
               <p className="mt-0.5 text-xs leading-relaxed text-fg-muted sm:text-sm">
-                Proposez un projet, partagez une idée ou rejoignez une équipe rapidement.
+                Soumettez un projet, partagez une idée, rejoignez une équipe, adhérez au club ou
+                posez une question rapidement.
               </p>
             </div>
           </div>
 
-          {/* 3 quick pills */}
+          {/* 5 quick pills */}
           <div className="flex flex-wrap gap-2" role="group" aria-label="Type de demande">
             {SUBMIT_KINDS.map((option) => {
-              const active = option === kind;
+              const active = option.id === kind;
               return (
                 <button
-                  key={option}
+                  key={option.id}
                   type="button"
-                  onClick={() => setKind(option)}
+                  onClick={() => setKind(option.id)}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? 'bg-fg-strong text-ink'
                       : 'border border-line bg-surface-deep text-fg-muted hover:border-line-strong hover:text-fg-strong'
                   }`}
                 >
-                  {option}
+                  {option.id}
                 </button>
               );
             })}
@@ -75,12 +130,12 @@ export const ProjectSubmitTab: React.FC = () => {
 
           <div className="space-y-3">
             <div>
-              <label className="hub-label">Titre ou projet visé (optionnel)</label>
+              <label className="hub-label">{activeMeta.fieldLabel}</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex : Station météo connectée LoRa"
+                placeholder={activeMeta.placeholder}
                 className="hub-input"
               />
             </div>
@@ -91,7 +146,7 @@ export const ProjectSubmitTab: React.FC = () => {
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Décrivez brièvement votre idée, votre objectif ou vos compétences…"
+                placeholder="Décrivez brièvement votre idée, votre objectif, vos disponibilités ou vos compétences…"
                 className="hub-input resize-none"
               />
             </div>
@@ -132,7 +187,7 @@ export const ProjectSubmitTab: React.FC = () => {
         </div>
       </section>
 
-      {/* Card 2: Complete Google Forms */}
+      {/* Card 2: Conditional Membership & Request Form */}
       <section className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 sm:rounded-3xl sm:p-6">
         <div className="space-y-4">
           <div className="flex items-start gap-3">
@@ -141,27 +196,27 @@ export const ProjectSubmitTab: React.FC = () => {
             </span>
             <div>
               <h2 className="font-display text-lg font-bold tracking-tight text-fg-strong">
-                Formulaire complet (Google Forms)
+                Formulaire d’adhésion &amp; de demande
               </h2>
               <p className="mt-0.5 text-xs leading-relaxed text-fg-muted sm:text-sm">
-                Dépôt structuré de projet, candidature d’équipe, adhésion ou inscription à une
-                formation technique.
+                Dépôt structuré de projet, candidature d’équipe, adhésion au Club Génie Électrique,
+                inscription aux formations techniques, conférences, rencontres ou collaborations.
               </p>
             </div>
           </div>
 
-          {hasGoogleForm ? (
+          {hasFormUrl ? (
             <div className="space-y-3">
               <p className="text-sm leading-relaxed text-fg-muted">
-                Remplissez le formulaire officiel pour nous transmettre tous les détails de votre
-                proposition ou de votre profil.
+                Le formulaire s’adapte automatiquement à votre choix (champs obligatoires et
+                optionnels) pour traiter rapidement votre projet ou votre demande.
               </p>
               {showIframe && (
                 <div className="overflow-hidden rounded-xl border border-line bg-white">
                   <iframe
                     src={PROJECT_CONTACT.googleFormUrl}
-                    title="Formulaire Google Forms Hub TechGenie"
-                    className="h-[420px] w-full border-0"
+                    title="Formulaire d’adhésion et de demande Hub TechGenie"
+                    className="h-[460px] w-full border-0"
                     loading="lazy"
                   />
                 </div>
@@ -170,22 +225,22 @@ export const ProjectSubmitTab: React.FC = () => {
           ) : (
             <div className="rounded-xl border border-line bg-surface-deep/70 p-4">
               <p className="text-sm leading-relaxed text-fg-muted">
-                Le formulaire Google Forms sera activé prochainement — vous pouvez déjà soumettre
-                votre projet ou rejoindre une équipe via WhatsApp juste à côté.
+                Le formulaire sera activé prochainement — vous pouvez déjà soumettre votre projet ou
+                rejoindre une équipe via WhatsApp juste à côté.
               </p>
             </div>
           )}
         </div>
 
-        {hasGoogleForm && (
-          <div className="mt-5 flex flex-wrap gap-2.5">
+        {hasFormUrl && (
+          <div className="mt-5 flex flex-wrap gap-2">
             <a
               href={PROJECT_CONTACT.googleFormUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="hub-btn-blue flex-1 justify-center"
             >
-              Ouvrir Google Forms
+              Ouvrir le formulaire
               <ArrowUpRight className="h-4 w-4" />
             </a>
             <button
@@ -194,6 +249,23 @@ export const ProjectSubmitTab: React.FC = () => {
               className="hub-btn-secondary"
             >
               {showIframe ? 'Masquer l’aperçu' : 'Aperçu intégré'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyFormLink}
+              className="hub-btn-secondary"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  Lien copié
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copier le lien
+                </>
+              )}
             </button>
           </div>
         )}

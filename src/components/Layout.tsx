@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Box,
-  Cloud,
   Download,
   Grid,
   Moon,
@@ -19,6 +18,31 @@ import { Modal } from './Modal';
 import { CommandPalette } from './CommandPalette';
 import { FooterCircuit } from './FooterCircuit';
 import { OFFICIAL_SOCIALS } from '../config/socials';
+import { buildWhatsAppUrl } from '../config/contact';
+
+const ADMIN_EMAIL = 'dda060060@gmail.com';
+
+/** Official 4-color Google "G" mark (exception for third-party Google sign-in identity) */
+const GoogleGIcon: React.FC<{ className?: string }> = ({ className = 'h-4 w-4 shrink-0' }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.3 0 6.08-1.09 8.105-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.225 1.16-3.25 0-6.01-2.2-6.99-5.15H1.01v3.14C3.05 21.2 7.21 24 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.01 14a7.17 7.17 0 0 1 0-4V6.86H1.01a12 12 0 0 0 0 10.28L5.01 14Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.85c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.01 6.86L5.01 10c.98-2.95 3.74-5.15 6.99-5.15Z"
+    />
+  </svg>
+);
 
 const PcbBackground3D = lazy(() =>
   import('./PcbBackground3D').then((m) => ({ default: m.PcbBackground3D }))
@@ -86,7 +110,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const SyncIcon = user ? Cloud : User;
+  const isAdmin = user?.email === ADMIN_EMAIL;
 
   const statusText = user
     ? syncMode === 'cloud-syncing'
@@ -320,7 +344,11 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                   }}
                   className="hub-btn-secondary flex-1 py-2 text-xs"
                 >
-                  <SyncIcon className="h-3.5 w-3.5" />
+                  {user ? (
+                    <GoogleGIcon className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <User className="h-3.5 w-3.5" />
+                  )}
                   {statusText}
                 </button>
               </div>
@@ -373,7 +401,11 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                 onClick={() => setAuthModalOpen(true)}
                 className="flex items-center gap-2 text-xs text-fg-muted transition-colors hover:text-fg-strong"
               >
-                <SyncIcon className="h-3.5 w-3.5 text-fg-subtle" />
+                {user ? (
+                  <GoogleGIcon className="h-4 w-4 shrink-0" />
+                ) : (
+                  <User className="h-3.5 w-3.5 text-fg-subtle" />
+                )}
                 <span>{user ? user.email ?? statusText : statusText}</span>
               </button>
             </div>
@@ -396,44 +428,85 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
             </ul>
           </div>
 
-          <div className="md:col-span-2">
-            <h2 className="mb-3 font-mono text-xs text-fg-subtle">Données</h2>
-            <ul className="space-y-1.5 text-sm">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    exportBackup();
-                    showToast('Sauvegarde JSON exportée.');
-                  }}
-                  className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Exporter JSON
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Importer JSON
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setResetOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Réinitialiser
-                </button>
-              </li>
-            </ul>
-          </div>
+          {isAdmin ? (
+            <div className="md:col-span-2">
+              <h2 className="mb-3 font-mono text-xs text-fg-subtle">Données</h2>
+              <ul className="space-y-1.5 text-sm">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportBackup();
+                      showToast('Sauvegarde JSON exportée.');
+                    }}
+                    className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Exporter JSON
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Importer JSON
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setResetOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg-strong"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Réinitialiser
+                  </button>
+                </li>
+              </ul>
+            </div>
+          ) : (
+            <div className="md:col-span-2">
+              <h2 className="mb-3 font-mono text-xs text-fg-subtle">Accès &amp; Infos</h2>
+              <ul className="space-y-1.5 text-sm">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigate('cge')}
+                    className="text-left text-fg-muted transition-colors hover:text-fg-strong"
+                  >
+                    Soumettre un projet / demande
+                  </button>
+                </li>
+                <li>
+                  <a
+                    href="/confidentialite"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      window.history.pushState({}, '', '/confidentialite');
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-fg-muted transition-colors hover:text-fg-strong"
+                  >
+                    Politique de confidentialité
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={buildWhatsAppUrl('Bonjour Hub TechGenie, j’ai une question.')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-fg-muted transition-colors hover:text-fg-strong"
+                  >
+                    WhatsApp direct
+                  </a>
+                </li>
+              </ul>
+            </div>
+          )}
 
           <div className="md:col-span-3">
             <h2 className="mb-3 font-mono text-xs text-fg-subtle">Réseaux Sociaux</h2>

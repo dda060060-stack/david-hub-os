@@ -320,9 +320,19 @@ export const CgeModule: React.FC = () => {
               Projet Génie Électrique
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-fg-muted">
-              Découvrez nos projets en cours et réalisés, rejoignez une équipe ou proposez votre
-              idée.
+              Projets techniques, réalisations, collaboration, formations et vie du Club Génie
+              Électrique.
             </p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {['Collaboration', 'Club', 'Formations', 'Conférences', 'Rencontres'].map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center rounded-full border border-line px-2.5 py-0.5 font-mono text-[10px] text-fg-muted"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -340,7 +350,8 @@ export const CgeModule: React.FC = () => {
             className="hub-btn-blue rounded-full px-5"
           >
             <Plus className="h-4 w-4" />
-            Soumettre un projet
+            <span className="hidden sm:inline">Soumettre un projet / une demande</span>
+            <span className="sm:hidden">Projet / Demande</span>
           </button>
         </div>
       </header>

@@ -373,7 +373,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               rel="noopener noreferrer"
               className="hub-btn-secondary"
             >
-              Candidater via Google Forms
+              Candidater via le formulaire
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
           )}
