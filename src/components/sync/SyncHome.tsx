@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CalendarCheck2, Link2, Lock, Plus } from 'lucide-react';
 import { Meeting, MeetingDurationHours, MeetingType } from '../../types';
 import { Modal } from '../Modal';
@@ -20,6 +20,8 @@ interface SyncHomeProps {
   roomsLoading: boolean;
   onSelectRoom: (code: string) => void;
   onOpenAuth: () => void;
+  createTrigger?: number;
+  hideHeader?: boolean;
 }
 
 export const SyncHome: React.FC<SyncHomeProps> = ({
@@ -30,12 +32,25 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
   roomsLoading,
   onSelectRoom,
   onOpenAuth,
+  createTrigger = 0,
+  hideHeader = false,
 }) => {
   const [joinInput, setJoinInput] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joinLoading, setJoinLoading] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    if (createTrigger <= 0) return;
+    if (!user) {
+      onOpenAuth();
+      return;
+    }
+    setCreateError(null);
+    setCreateOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createTrigger]);
   const [newTitle, setNewTitle] = useState('');
   const [newType, setNewType] = useState<MeetingType>('week');
   const [newWeekStart, setNewWeekStart] = useState<string>(() => getMondayIso());
@@ -107,42 +122,44 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-10">
-      <div className="flex flex-col gap-4 border-b border-line pb-8 md:flex-row md:items-end md:justify-between">
-        <div className="space-y-2">
-          <span className="hub-chip font-mono">Planification</span>
-          <h1 className="font-display text-4xl font-extrabold tracking-tight text-fg-strong sm:text-5xl">
-            Planification de rencontres &amp; événements
-          </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-fg-muted">
-            Trouvez rapidement une date commune pour vos réunions, rencontres de groupe ou
-            événements.
-          </p>
-        </div>
+    <div className="mx-auto max-w-[1040px] space-y-6">
+      {!hideHeader && (
+        <div className="flex flex-col gap-4 border-b border-line pb-8 md:flex-row md:items-end md:justify-between">
+          <div className="space-y-2">
+            <span className="hub-chip font-mono">ORGANISATION &amp; TEMPS</span>
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-fg-strong sm:text-4xl lg:whitespace-nowrap">
+              Planning perso &amp; collectif
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-fg-muted">
+              Organisez votre semaine (cours, projets, révisions) et trouvez vite un créneau commun
+              pour vos réunions ou événements.
+            </p>
+          </div>
 
-        {user ? (
-          <button
-            type="button"
-            onClick={() => {
-              setCreateError(null);
-              setCreateOpen(true);
-            }}
-            className="hub-btn-blue shrink-0 px-5 py-2.5 text-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Créer une salle
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpenAuth}
-            className="hub-btn-secondary shrink-0 px-5 py-2.5 text-sm"
-          >
-            <Lock className="h-4 w-4" />
-            Se connecter pour créer
-          </button>
-        )}
-      </div>
+          {user ? (
+            <button
+              type="button"
+              onClick={() => {
+                setCreateError(null);
+                setCreateOpen(true);
+              }}
+              className="hub-btn-blue shrink-0 rounded-full px-5 py-2.5 text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Créer une salle
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="hub-btn-secondary shrink-0 rounded-full px-5 py-2.5 text-sm"
+            >
+              <Lock className="h-4 w-4" />
+              Se connecter pour créer
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Join by Code Card */}
       <section className="spotlight hub-card p-6 sm:p-8">
@@ -252,7 +269,7 @@ export const SyncHome: React.FC<SyncHomeProps> = ({
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Créer une salle — Planification"
+        title="Créer une salle — Planning"
         subtitle="Un lien unique partageable sur WhatsApp sera généré automatiquement."
         maxWidthClass="max-w-lg"
       >

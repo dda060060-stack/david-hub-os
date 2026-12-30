@@ -47,9 +47,10 @@ const QUICK_ACCESS_CARDS: {
   },
   {
     id: 'sync',
-    title: 'Planification de rencontres & événements',
-    subtitle: 'Planification',
-    description: 'Trouvez rapidement une date commune pour vos réunions, rencontres ou événements.',
+    title: 'Planning',
+    subtitle: 'Organisation',
+    description:
+      'Organisez votre semaine et trouvez vite une date commune pour vos rencontres ou événements.',
     Icon: CalendarDays,
   },
   {

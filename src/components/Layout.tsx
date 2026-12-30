@@ -58,7 +58,7 @@ const NAV_ITEMS: { id: TabId; label: string; shortLabel?: string }[] = [
   { id: 'dashboard', label: 'Accueil' },
   { id: 'resources', label: 'Ressources' },
   { id: 'announcements', label: 'Annonces' },
-  { id: 'sync', label: 'Planification' },
+  { id: 'sync', label: 'Planning' },
   { id: 'cge', label: 'Projet Génie Électrique', shortLabel: 'Projets' },
 ];
 

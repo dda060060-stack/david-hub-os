@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Users } from 'lucide-react';
 import { Meeting, MeetingParticipant, ParticipantMode } from '../types';
 import { useHub } from '../context/HubContext';
 import { Modal } from './Modal';
@@ -100,6 +100,8 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
       return 'group';
     }
   });
+  const [createRoomTrigger, setCreateRoomTrigger] = useState(0);
+  const [addBlockTrigger, setAddBlockTrigger] = useState(0);
 
   const handleModeChange = (next: 'group' | 'personal') => {
     setPlannerMode(next);
@@ -632,11 +634,45 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
     selectRoom(null);
   };
 
+  const unifiedHeader = (
+    <div className="mx-auto mb-4 flex max-w-[1040px] flex-col gap-3 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0 space-y-2">
+        <span className="hub-chip font-mono">ORGANISATION &amp; TEMPS</span>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-fg-strong sm:text-4xl lg:whitespace-nowrap">
+          Planning perso &amp; collectif
+        </h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-fg-muted">
+          Organisez votre semaine (cours, projets, révisions) et trouvez vite un créneau commun
+          pour vos réunions ou événements.
+        </p>
+      </div>
+      {plannerMode === 'personal' ? (
+        <button
+          type="button"
+          onClick={() => setAddBlockTrigger((n) => n + 1)}
+          className="hub-btn-blue shrink-0 self-start rounded-full px-5 py-2.5 text-sm md:self-auto"
+        >
+          <Plus className="h-4 w-4" />
+          Ajouter un bloc
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setCreateRoomTrigger((n) => n + 1)}
+          className="hub-btn-blue shrink-0 self-start rounded-full px-5 py-2.5 text-sm md:self-auto"
+        >
+          <Plus className="h-4 w-4" />
+          Créer une salle
+        </button>
+      )}
+    </div>
+  );
+
   const modeToggleBar = (
     <div className="mx-auto mb-4 flex max-w-[1040px] items-center justify-center sm:justify-start">
       <div
         role="tablist"
-        aria-label="Mode de planification"
+        aria-label="Mode de planning"
         className="inline-flex rounded-full border border-line bg-surface p-1"
       >
         <button
@@ -675,9 +711,10 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   if (plannerMode === 'personal') {
     return (
       <div>
+        {unifiedHeader}
         {modeToggleBar}
         <div className="mx-auto max-w-[1040px]">
-          <PersonalPlanner />
+          <PersonalPlanner addTrigger={addBlockTrigger} hideTopAddButton />
         </div>
       </div>
     );
@@ -689,6 +726,7 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
   if (!activeCode) {
     return (
       <div>
+        {unifiedHeader}
         {modeToggleBar}
         <SyncHome
           user={user}
@@ -698,6 +736,8 @@ export const SyncModule: React.FC<SyncModuleProps> = ({ initialRoomCode, onRoomC
           roomsLoading={roomsLoading}
           onSelectRoom={selectRoom}
           onOpenAuth={() => setAuthModalOpen(true)}
+          createTrigger={createRoomTrigger}
+          hideHeader
         />
       </div>
     );

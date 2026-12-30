@@ -45,7 +45,15 @@ const DAY_LABELS_LOWER = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'] as co
 
 const TIME_OPTIONS_MIN: number[] = Array.from({ length: (23 - 6) * 2 }, (_, i) => 360 + i * 30);
 
-export const PersonalPlanner: React.FC = () => {
+interface PersonalPlannerProps {
+  addTrigger?: number;
+  hideTopAddButton?: boolean;
+}
+
+export const PersonalPlanner: React.FC<PersonalPlannerProps> = ({
+  addTrigger = 0,
+  hideTopAddButton = false,
+}) => {
   const [state, setState] = useState<PersonalPlanningState>(() => loadPersonalPlanning());
   const [weekStart, setWeekStart] = useState<string>(() => getLocalMondayIso());
   const [mobileDayIdx, setMobileDayIdx] = useState<number>(() => {
@@ -85,6 +93,13 @@ export const PersonalPlanner: React.FC = () => {
   useEffect(() => {
     savePersonalPlanning(state);
   }, [state]);
+
+  useEffect(() => {
+    if (addTrigger > 0) {
+      openAddModal();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addTrigger]);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -416,14 +431,16 @@ export const PersonalPlanner: React.FC = () => {
             className="hidden"
           />
 
-          <button
-            type="button"
-            onClick={() => openAddModal()}
-            className="hub-btn-blue px-3.5 py-1.5 text-xs"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Ajouter un bloc
-          </button>
+          {!hideTopAddButton && (
+            <button
+              type="button"
+              onClick={() => openAddModal()}
+              className="hub-btn-blue px-3.5 py-1.5 text-xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Ajouter un bloc
+            </button>
+          )}
         </div>
       </div>
 

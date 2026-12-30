@@ -27,6 +27,7 @@ interface PaletteItem {
   group: string;
   title: string;
   subtitle: string;
+  keywords?: string;
   icon: React.FC<{ className?: string }>;
   action: () => void;
   external?: boolean;
@@ -64,7 +65,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
       { id: 'nav-dash', group: 'Navigation', title: 'Accueil', subtitle: 'Vue d’ensemble Hub TechGenie', icon: LayoutDashboard, action: go('dashboard') },
       { id: 'nav-res', group: 'Navigation', title: 'Ressources', subtitle: 'PDF, projets, vidéos & schémas', icon: FolderOpen, action: go('resources') },
       { id: 'nav-ann', group: 'Navigation', title: 'Annonces', subtitle: 'Actualités en temps réel', icon: Megaphone, action: go('announcements') },
-      { id: 'nav-sync', group: 'Navigation', title: 'Planification de rencontres & événements', subtitle: 'Trouver une date commune', icon: Users, action: go('sync') },
+      { id: 'nav-sync', group: 'Navigation', title: 'Planning', subtitle: 'Planning perso & collectif', keywords: 'planification rencontre evenement agenda groupe', icon: Users, action: go('sync') },
       { id: 'nav-cge', group: 'Navigation', title: 'Projet Génie Électrique', subtitle: 'Projets, Kanban & Réunions', icon: Cpu, action: go('cge') },
       {
         id: 'act-theme',
@@ -112,7 +113,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, o
         (it) =>
           it.title.toLowerCase().includes(q) ||
           it.subtitle.toLowerCase().includes(q) ||
-          it.group.toLowerCase().includes(q)
+          it.group.toLowerCase().includes(q) ||
+          (it.keywords ? it.keywords.toLowerCase().includes(q) : false)
       )
       .slice(0, 14);
   }, [items, query]);
