@@ -233,12 +233,12 @@ export const ProjectSubmitTab: React.FC = () => {
         </div>
 
         {hasFormUrl && (
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <a
               href={PROJECT_CONTACT.googleFormUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hub-btn-blue flex-1 justify-center"
+              className="hub-btn-blue w-full justify-center sm:flex-1 sm:w-auto"
             >
               Ouvrir le formulaire
               <ArrowUpRight className="h-4 w-4" />
@@ -246,14 +246,14 @@ export const ProjectSubmitTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowIframe((prev) => !prev)}
-              className="hub-btn-secondary"
+              className="hub-btn-secondary w-full justify-center sm:w-auto"
             >
               {showIframe ? 'Masquer l’aperçu' : 'Aperçu intégré'}
             </button>
             <button
               type="button"
               onClick={handleCopyFormLink}
-              className="hub-btn-secondary"
+              className="hub-btn-secondary w-full justify-center sm:w-auto"
             >
               {copied ? (
                 <>

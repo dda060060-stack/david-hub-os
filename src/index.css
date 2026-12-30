@@ -74,7 +74,7 @@
   }
 
   .hub-input {
-    @apply w-full rounded-xl border border-line bg-ink-raised px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-[border-color] duration-150 focus:border-fg/40;
+    @apply w-full rounded-xl border border-line bg-ink-raised px-3.5 py-2.5 text-base text-fg placeholder:text-fg-subtle outline-none transition-[border-color] duration-150 focus:border-fg/40 sm:text-sm;
   }
 
   .hub-select {

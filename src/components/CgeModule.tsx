@@ -379,9 +379,9 @@ export const CgeModule: React.FC = () => {
         </div>
       </header>
 
-      {/* Exactly 3 public tabs: En cours / Réalisés / Soumettre */}
+      {/* Exactly 3 public tabs: En cours / Réalisés / Soumettre (single row on mobile) */}
       <div
-        className="flex flex-wrap items-center gap-2"
+        className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:gap-2 sm:overflow-visible sm:pb-0"
         role="tablist"
         aria-label="Sections Projet Génie Électrique"
       >
@@ -390,7 +390,7 @@ export const CgeModule: React.FC = () => {
           role="tab"
           aria-selected={activeTab === 'ongoing'}
           onClick={() => handleTabChange('ongoing')}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:gap-2 sm:px-4 sm:py-2 sm:text-sm ${
             activeTab === 'ongoing'
               ? 'bg-fg-strong text-ink'
               : 'border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong'
@@ -411,7 +411,7 @@ export const CgeModule: React.FC = () => {
           role="tab"
           aria-selected={activeTab === 'completed'}
           onClick={() => handleTabChange('completed')}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:gap-2 sm:px-4 sm:py-2 sm:text-sm ${
             activeTab === 'completed'
               ? 'bg-fg-strong text-ink'
               : 'border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong'
@@ -432,7 +432,7 @@ export const CgeModule: React.FC = () => {
           role="tab"
           aria-selected={activeTab === 'submit'}
           onClick={() => handleTabChange('submit')}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:gap-2 sm:px-4 sm:py-2 sm:text-sm ${
             activeTab === 'submit'
               ? 'bg-fg-strong text-ink'
               : 'border border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg-strong'

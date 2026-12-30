@@ -65,7 +65,7 @@ export const AnnouncementReadModal: React.FC<AnnouncementReadModalProps> = ({ it
           role="dialog"
           aria-modal="true"
           aria-label={item.title}
-          className="relative flex max-h-[85vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[20px] border border-black/10 bg-white shadow-2xl animate-slide-up dark:border-white/10 dark:bg-[#161618]"
+          className="relative flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[560px] flex-col overflow-hidden rounded-[20px] border border-black/10 bg-white shadow-2xl animate-slide-up dark:border-white/10 dark:bg-[#161618] sm:w-full"
         >
           {/* Always-visible contrasted close button */}
           <button
@@ -117,11 +117,11 @@ export const AnnouncementReadModal: React.FC<AnnouncementReadModalProps> = ({ it
                 </span>
               </div>
 
-              <h2 className="font-display text-xl font-extrabold leading-snug tracking-tight text-fg-strong sm:text-2xl">
+              <h2 className="break-words font-display text-xl font-extrabold leading-snug tracking-tight text-fg-strong sm:text-2xl">
                 {item.title}
               </h2>
 
-              <p className="whitespace-pre-line text-sm leading-relaxed text-fg-muted">
+              <p className="whitespace-pre-line break-words text-sm leading-relaxed text-fg-muted">
                 {renderBoldSegments(item.content)}
               </p>
             </div>
@@ -168,7 +168,7 @@ export const AnnouncementReadModal: React.FC<AnnouncementReadModalProps> = ({ it
             src={src}
             alt={item.title}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain shadow-2xl"
+            className="mx-auto max-h-[80dvh] w-auto max-w-[92vw] rounded-xl object-contain shadow-2xl"
           />
         </div>
       )}

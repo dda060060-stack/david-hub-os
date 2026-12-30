@@ -43,9 +43,9 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        className={`w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-2xl border border-line-strong bg-surface p-5 sm:p-6 animate-slide-up`}
+        className={`w-[calc(100%-1.5rem)] ${maxWidthClass} max-h-[90dvh] overflow-y-auto rounded-2xl border border-line-strong bg-surface p-5 sm:w-full sm:p-6 animate-slide-up`}
       >
-        <div className="mb-5 flex items-start justify-between gap-4 border-b border-line pb-4">
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-5 flex items-start justify-between gap-4 border-b border-line bg-surface px-5 py-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:py-5">
           <div className="min-w-0">
             <h3 className="font-display text-lg font-bold text-fg-strong">{title}</h3>
             {subtitle && <p className="mt-0.5 text-sm text-fg-muted">{subtitle}</p>}

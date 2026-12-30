@@ -120,7 +120,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={project.title}
-        className="relative flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-black/10 bg-white shadow-2xl animate-slide-up dark:border-white/10 dark:bg-[#161618]"
+        className="relative flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-black/10 bg-white shadow-2xl animate-slide-up dark:border-white/10 dark:bg-[#161618] sm:w-full"
       >
         {/* Top counter pill + close button */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center justify-between">
@@ -224,11 +224,11 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
               {project.domain && <span className="hub-chip">{project.domain}</span>}
             </div>
 
-            <h2 className="font-display text-xl font-extrabold leading-snug tracking-tight text-fg-strong sm:text-2xl">
+            <h2 className="break-words font-display text-xl font-extrabold leading-snug tracking-tight text-fg-strong sm:text-2xl">
               {project.title}
             </h2>
 
-            <p className="whitespace-pre-line text-sm leading-relaxed text-fg-muted">
+            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-fg-muted">
               {project.description}
             </p>
 
@@ -350,7 +350,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
                               src={previewUrl}
                               title={`Aperçu — ${res.label}`}
                               loading="lazy"
-                              className="h-[320px] w-full border-0 sm:h-[360px]"
+                              className="aspect-[16/9] max-h-[360px] w-full border-0"
                               allow="autoplay"
                             />
                           </div>
@@ -365,13 +365,13 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
         </div>
 
         {/* Sticky footer actions */}
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line bg-surface/70 px-5 py-3.5 sm:px-6">
+        <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface/70 px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5 sm:px-6">
           {hasGoogleForm && (
             <a
               href={PROJECT_CONTACT.googleFormUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hub-btn-secondary"
+              className="hub-btn-secondary w-full justify-center sm:w-auto"
             >
               Candidater via le formulaire
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -381,7 +381,7 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
             href={buildWhatsAppUrl(waMessage)}
             target="_blank"
             rel="noopener noreferrer"
-            className="hub-btn-blue"
+            className="hub-btn-blue w-full justify-center sm:w-auto"
           >
             Participer sur WhatsApp
             <ArrowUpRight className="h-3.5 w-3.5" />

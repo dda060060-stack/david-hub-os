@@ -524,7 +524,7 @@ export const ResourcesModule: React.FC = () => {
             className="hub-input rounded-full pl-10"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(['Tout', ...CATEGORIES] as const).map((cat) => {
             const active = activeCategory === cat;
             return (
@@ -532,7 +532,7 @@ export const ResourcesModule: React.FC = () => {
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
+                className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
                   active
                     ? 'border-brand-blue bg-brand-blue text-white'
                     : 'border-line bg-surface-deep text-fg-muted hover:text-fg-strong'

@@ -221,7 +221,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             onPointerEnter={(e) => {
               if (e.pointerType === 'mouse') setHeroHovered(true);
             }}
-            className="hero-banner-bg relative flex aspect-[16/9] w-full items-center overflow-hidden rounded-2xl border border-line px-4 py-4 sm:aspect-auto sm:min-h-[250px] sm:px-10 sm:py-8 lg:max-h-[290px] lg:px-14"
+            className="hero-banner-bg isolate relative flex aspect-[16/9] min-h-[190px] w-full items-center overflow-hidden rounded-2xl border border-line px-4 py-4 sm:aspect-auto sm:min-h-[250px] sm:px-10 sm:py-8 lg:max-h-[290px] lg:px-14"
           >
           {/* z-0: Cinematic engineering scenes stack (Ken Burns + cross-fade) */}
           <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
@@ -246,17 +246,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             })}
           </div>
 
-          {/* z-10: Calibrated midnight-blue scrim (readable left, open right) */}
+          {/* z-10: Calibrated midnight-blue scrim (readable left, bright open scene right) */}
           <div
-            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#02060d]/95 via-[#04101f]/78 to-[#051427]/30"
+            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#02060d]/90 via-[#04101f]/58 to-transparent sm:from-[#02060d]/92 sm:via-[#04101f]/65 sm:to-[#051427]/20"
             aria-hidden="true"
           />
           <div
-            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-[#02060d]/45 via-transparent to-[#02060d]/55"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute inset-0 z-10 bg-[#02060d]/60 sm:bg-transparent"
+            className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-[#02060d]/35 via-transparent to-[#02060d]/40"
             aria-hidden="true"
           />
 
@@ -287,9 +283,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </g>
           </svg>
 
-          {/* Subtle watermark on the right (strongly reduced so scenes shine through) */}
+          {/* Subtle watermark on the right (kept visible on mobile too, isolated inside banner) */}
           <div
-            className="pointer-events-none absolute -right-10 top-1/2 z-20 hidden -translate-y-1/2 opacity-[0.12] sm:opacity-[0.16] md:block"
+            className="pointer-events-none absolute -right-5 top-1/2 z-20 -translate-y-1/2 opacity-[0.14] sm:-right-10 sm:opacity-[0.16]"
             style={{
               transform: `translate3d(${parallax.x}px, calc(-50% + ${parallax.y}px), 0)`,
               transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
@@ -299,7 +295,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <img
               src="/assets/brand/logo-mark.png"
               alt=""
-              className="h-60 w-60 object-contain lg:h-72 lg:w-72"
+              className="h-32 w-32 object-contain sm:h-56 sm:w-56 lg:h-72 lg:w-72"
             />
           </div>
 
@@ -309,8 +305,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <div className="h-full w-1/3 bg-[#F97316]" />
           </div>
 
-          {/* z-30: Foreground brand lockup (compact horizontal on mobile) */}
-          <div className="relative z-30 flex w-full flex-col items-center gap-2.5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left">
+          {/* z-30: Foreground brand lockup (unified horizontal layout on all viewports) */}
+          <div className="relative z-30 flex w-full max-w-[82%] flex-row items-center gap-3 text-left sm:max-w-[78%] sm:gap-7">
             <BrandLogoAnimated
               variant="color"
               className="h-14 w-14 shrink-0 sm:h-28 sm:w-28 lg:h-32 lg:w-32"
@@ -318,30 +314,33 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             />
 
             {/* Vertical animated divider with blue & orange terminal dots */}
-            <div className="relative hidden h-24 w-4 shrink-0 items-center justify-center sm:flex">
+            <div className="relative flex h-16 w-3 shrink-0 items-center justify-center sm:h-24 sm:w-4">
               <span className="hero-divider-line block h-full w-[1.5px] bg-white/35" />
-              <span className="absolute top-0 h-2 w-2 rounded-full bg-[#0EA5E9]" />
-              <span className="absolute bottom-0 h-2 w-2 rounded-full bg-[#F97316]" />
+              <span className="absolute top-0 h-1.5 w-1.5 rounded-full bg-[#0EA5E9] sm:h-2 sm:w-2" />
+              <span className="absolute bottom-0 h-1.5 w-1.5 rounded-full bg-[#F97316] sm:h-2 sm:w-2" />
             </div>
 
             {/* Staggered typography lockup */}
             <div className="min-w-0 max-w-full">
-              <div className="font-display flex flex-wrap items-baseline justify-center text-[clamp(1.65rem,4.5vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em] sm:justify-start">
+              <div className="font-display flex flex-nowrap items-baseline justify-start whitespace-nowrap text-[clamp(1.3rem,5.2vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em]">
                 <span className="hero-word-1 hero-title-shimmer">Hub</span>
-                <span className="hero-word-2 ml-[0.22em] text-[#0EA5E9]">Tech</span>
+                <span className="hero-word-2 ml-[0.2em] text-[#0EA5E9]">Tech</span>
                 <span className="hero-word-3 hero-title-shimmer">Genie</span>
               </div>
 
               {/* Dual accent bars */}
-              <div className="mt-2 flex items-center justify-center gap-2 sm:mt-3 sm:justify-start">
-                <span className="hero-dash-orange h-[3px] w-14 rounded-full bg-[#F97316]" />
-                <span className="hero-dash-blue h-[3px] w-8 rounded-full bg-[#0EA5E9]" />
+              <div className="mt-1.5 flex items-center justify-start gap-1.5 sm:mt-3 sm:gap-2">
+                <span className="hero-dash-orange h-[2.5px] w-10 rounded-full bg-[#F97316] sm:h-[3px] sm:w-14" />
+                <span className="hero-dash-blue h-[2.5px] w-6 rounded-full bg-[#0EA5E9] sm:h-[3px] sm:w-8" />
               </div>
 
-              <p className="hero-sub-1 mt-2 font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-white/90 sm:mt-3 sm:text-xs sm:tracking-[0.2em]">
-                Électronique • Robotique • Automatisme • Électricité
+              {/* Balanced 2-line domains on mobile so ÉLECTRICITÉ never sits alone */}
+              <p className="hero-sub-1 mt-1.5 font-mono text-[8.5px] font-medium uppercase leading-tight tracking-[0.1em] text-white/95 sm:mt-3 sm:text-xs sm:tracking-[0.2em]">
+                <span className="block sm:inline">Électronique • Robotique</span>
+                <span className="hidden sm:inline"> • </span>
+                <span className="block sm:inline">Automatisme • Électricité</span>
               </p>
-              <p className="hero-sub-2 mt-1 hidden text-xs text-white/60 sm:mt-1.5 sm:block sm:text-sm">
+              <p className="hero-sub-2 mt-1 text-[10px] leading-snug text-white/75 sm:mt-1.5 sm:text-sm sm:text-white/65">
                 Ingénierie, Prototypage &amp; Systèmes Intelligents
               </p>
             </div>

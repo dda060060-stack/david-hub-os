@@ -26,10 +26,10 @@ export const FooterCircuit: React.FC = () => {
           {/* Base orthogonal & 45-degree PCB traces converging directly onto the logo center */}
           <g
             stroke="currentColor"
-            strokeOpacity="0.14"
             strokeWidth="1.25"
             strokeLinecap="round"
             strokeLinejoin="round"
+            className="opacity-[0.24] dark:opacity-[0.14]"
           >
             {/* Left bus traces running straight to the logo edge & center */}
             <path d="M0 64 H250 L294 108 H490 L522 140 H600" />
@@ -67,11 +67,10 @@ export const FooterCircuit: React.FC = () => {
           {/* Animated signal pulses traveling from edges directly into the logo */}
           <g
             stroke="rgb(var(--brand-blue))"
-            strokeOpacity="0.72"
-            strokeWidth="1.7"
+            strokeWidth="1.8"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="footer-circuit-pulses"
+            className="footer-circuit-pulses opacity-[0.88] dark:opacity-[0.72]"
           >
             <path className="circuit-pulse-a" d="M0 64 H250 L294 108 H490 L522 140 H600" />
             <path className="circuit-pulse-b" d="M0 172 H220 L256 140 H600" />
@@ -98,8 +97,10 @@ export const FooterCircuit: React.FC = () => {
         <span className="font-display footer-wordmark-shimmer text-lg font-extrabold tracking-[0.06em] sm:text-xl">
           Hub TechGenie
         </span>
-        <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.22em] text-fg-subtle sm:text-[11px]">
-          Électronique · Robotique · Automatisme · Électricité
+        <span className="mt-1 font-mono text-[10px] uppercase leading-tight tracking-[0.16em] text-fg-subtle sm:text-[11px] sm:tracking-[0.22em]">
+          <span className="block sm:inline">Électronique · Robotique</span>
+          <span className="hidden sm:inline"> · </span>
+          <span className="block sm:inline">Automatisme · Électricité</span>
         </span>
       </RevealOnScroll>
     </div>
